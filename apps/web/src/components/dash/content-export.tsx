@@ -1,6 +1,11 @@
-import { Button } from "@i/ui";
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@i/ui";
 import { ChevronDown, Download, LoaderCircle } from "lucide-react";
-import { DropdownMenu } from "radix-ui";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -67,46 +72,27 @@ export function ContentExportMenu({
 }) {
   const { busy, download, ready } = useDownload();
   return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger asChild>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={disabled || !ready || busy}
-          title={disabled ? "先保存改动，再导出" : "导出已保存的版本"}
-        >
-          {busy ? (
-            <LoaderCircle className="size-4 animate-spin" />
-          ) : (
-            <Download className="size-4" />
-          )}
-          导出
-          <ChevronDown className="size-3" />
-        </Button>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          align="end"
-          sideOffset={6}
-          className="z-50 min-w-56 rounded-md border border-border bg-popover p-1 text-sm text-foreground shadow-lg"
-        >
-          <DropdownMenu.Item
-            className="cursor-pointer rounded px-3 py-2 outline-none focus:bg-muted"
-            onSelect={() => void download(`${kind}/${encodeURIComponent(id)}.json`)}
-          >
-            JSON 备份
-          </DropdownMenu.Item>
-          <DropdownMenu.Item
-            className="cursor-pointer rounded px-3 py-2 outline-none focus:bg-muted"
-            onSelect={() => void download(`${kind}/${encodeURIComponent(id)}.html`)}
-          >
-            HTML 导出
-          </DropdownMenu.Item>
-          <p className="max-w-64 border-t border-border px-3 py-2 text-xs text-muted-foreground">
-            导出已保存版本。媒体保留在线链接，不包含媒体文件。
-          </p>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={<Button variant="outline" size="sm" />}
+        disabled={disabled || !ready || busy}
+        title={disabled ? "先保存改动，再导出" : "导出已保存的版本"}
+      >
+        {busy ? <LoaderCircle className="size-4 animate-spin" /> : <Download className="size-4" />}
+        导出
+        <ChevronDown className="size-3" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" sideOffset={6} className="min-w-56">
+        <DropdownMenuItem onClick={() => void download(`${kind}/${encodeURIComponent(id)}.json`)}>
+          JSON 备份
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => void download(`${kind}/${encodeURIComponent(id)}.html`)}>
+          HTML 导出
+        </DropdownMenuItem>
+        <p className="max-w-64 border-t border-border px-3 py-2 text-xs text-muted-foreground">
+          导出已保存版本。媒体保留在线链接，不包含媒体文件。
+        </p>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

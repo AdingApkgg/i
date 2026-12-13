@@ -1,4 +1,4 @@
-import { Button, cn } from "@i/ui";
+import { Button, buttonVariants, cn } from "@i/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/react";
 import {
@@ -282,11 +282,14 @@ function PostEditor({ post }: { post: Post | null }) {
         <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
           {post && <ContentExportMenu kind="post" id={post.id} disabled={dirty || saving} />}
           {post && (
-            <Button variant="ghost" size="sm" asChild>
-              <a href={`/blog/${post.slug}`} target="_blank" rel="noreferrer">
-                <ExternalLink className="size-3.5" /> 查看
-              </a>
-            </Button>
+            <a
+              href={`/blog/${post.slug}`}
+              target="_blank"
+              rel="noreferrer"
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
+            >
+              <ExternalLink className="size-3.5" /> 查看
+            </a>
           )}
           <Button
             variant="soft"

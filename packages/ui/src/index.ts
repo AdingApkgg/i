@@ -1,5 +1,11 @@
 export { Button, type ButtonProps, buttonVariants } from "./components/button";
 export { Card, CardBody, CardTitle } from "./components/card";
+export {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "./components/dropdown-menu";
 export { cn } from "./lib/cn";
 export { EmptyState, type EmptyStateProps } from "./patterns/empty-state";
 export {

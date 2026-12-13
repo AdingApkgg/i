@@ -2,7 +2,7 @@
  * AI 接入：签发 / 撤销 API token，并给出 MCP、OpenAPI 的地址与一段可直接粘给 AI 的说明。
  * 明文只在创建成功那一刻显示，之后只留前缀。
  */
-import { Button, Card, CardBody, cn, EmptyState } from "@i/ui";
+import { Button, buttonVariants, Card, CardBody, cn, EmptyState } from "@i/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BookOpen,
@@ -98,11 +98,12 @@ export default function TokensPage() {
       <p className="mt-1 text-sm text-muted-foreground">
         给自己和 AI 用的管理凭据。只读 token 只能查，写操作会被拒；明文只在创建时出现一次。
       </p>
-      <Button variant="outline" size="sm" className="mt-2" asChild>
-        <Link to="/dash/api-docs">
-          <BookOpen className="size-3.5" /> 打开 API 文档试打
-        </Link>
-      </Button>
+      <Link
+        to="/dash/api-docs"
+        className={buttonVariants({ variant: "outline", size: "sm", className: "mt-2" })}
+      >
+        <BookOpen className="size-3.5" /> 打开 API 文档试打
+      </Link>
 
       <Card className="mt-4">
         <CardBody className="space-y-3">

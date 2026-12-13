@@ -11,7 +11,7 @@
 - **服务端**: Hono(react-router-hono-server)· oRPC + @tanstack/react-query
 - **数据**: Drizzle ORM(node-postgres)+ Postgres + Redis
 - **认证**: better-auth(管理员 + 访客账号)
-- **样式**: Tailwind v4 + shadcn/Radix · Asuna 红白前台 / 冷调深色模式 + Live2D 看板娘，[设计说明](docs/asuna-design.md)
+- **样式**: Tailwind v4 + shadcn/ui（Base UI） · Asuna 红白前台 / 冷调深色模式 + Live2D 看板娘，[设计说明](docs/asuna-design.md)
 - **动效**: Motion（状态 / 布局 / 手势）+ GSAP（首页时间轴 / 滚动编排）+ Anime.js（SVG / 切角菜单），[分工与验证](docs/animation.md)
 - **代码风格**: Biome
 - **对象存储**: SeaweedFS(S3 网关,相册上传)· aws4fetch · sharp 缩略图(WebP,按需生成)
@@ -36,6 +36,8 @@ packages/live2d     独立 Cubism 2 封装 + 本地模型与资源（@i/live2d�
 ```
 
 Live2D 的引擎封装、Core 和完整模型库统一在仓内维护，不再从外部 npm/CDN 拉取模型；资源来源、校验锁和授权边界见 [@i/live2d](packages/live2d/README.md)。
+
+共享组件使用 shadcn/ui 的 Base UI 模板（`base-vega`）。在 `packages/ui` 下运行 `bunx shadcn info` 查看配置，或用 `bunx shadcn add button --dry-run` 预览改动。合入模板时保留 `src/lib/cn.ts` 的自定义 Tailwind 合并规则，不要直接覆盖现有组件。
 
 ## 本地开发
 

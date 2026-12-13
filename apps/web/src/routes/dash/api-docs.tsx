@@ -2,7 +2,7 @@
  * 交互式 API 文档：Scalar 直接读 /api/openapi.json，能在页面里填 token 试打。
  * Scalar 依赖 DOM（内部是 vue），所以只在浏览器挂载后动态引入，SSR 阶段先画骨架。
  */
-import { Button } from "@i/ui";
+import { buttonVariants } from "@i/ui";
 import { BookOpen, LoaderCircle } from "lucide-react";
 import { type ComponentType, useEffect, useState } from "react";
 import { Link } from "react-router";
@@ -98,11 +98,12 @@ export default function ApiDocsPage() {
         <p className="text-sm text-muted-foreground">
           全部管理动作都在这里，可以直接填 token 试打；给 AI 用同一份文档。
         </p>
-        <Button variant="outline" size="sm" className="ml-auto" asChild>
-          <Link to="/dash/tokens">
-            <BookOpen className="size-3.5" /> 去签发 token
-          </Link>
-        </Button>
+        <Link
+          to="/dash/tokens"
+          className={buttonVariants({ variant: "outline", size: "sm", className: "ml-auto" })}
+        >
+          <BookOpen className="size-3.5" /> 去签发 token
+        </Link>
       </div>
 
       <div className="mt-4 h-[calc(100dvh-11rem)] min-h-[60vh]">

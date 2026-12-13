@@ -1,5 +1,5 @@
 import { waifuSay } from "@i/live2d";
-import { Button, Card } from "@i/ui";
+import { Button, buttonVariants, Card } from "@i/ui";
 import { useEffect } from "react";
 import { Link } from "react-router";
 
@@ -22,11 +22,9 @@ export function ErrorView({ error, onRetry }: { error: unknown; onRetry: () => v
         {digest && <p className="font-mono text-xs text-muted-foreground">错误编号：{digest}</p>}
         <div className="mt-4 flex gap-2">
           <Button onClick={onRetry}>重试</Button>
-          <Button asChild variant="soft">
-            <Link prefetch="intent" to="/">
-              回首页
-            </Link>
-          </Button>
+          <Link prefetch="intent" to="/" className={buttonVariants({ variant: "soft" })}>
+            回首页
+          </Link>
         </div>
       </div>
     </Card>

@@ -1,4 +1,4 @@
-import { Button } from "@i/ui";
+import { Button, buttonVariants } from "@i/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ExternalLink, LoaderCircle, Save } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
@@ -107,11 +107,14 @@ function PageEditor({ page }: { page: Page }) {
         </span>
         <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
           <ContentExportMenu kind="page" id={page.id} disabled={dirty || saving} />
-          <Button variant="ghost" size="sm" asChild>
-            <a href={`/${page.id}`} target="_blank" rel="noreferrer">
-              <ExternalLink className="size-3.5" /> 查看
-            </a>
-          </Button>
+          <a
+            href={`/${page.id}`}
+            target="_blank"
+            rel="noreferrer"
+            className={buttonVariants({ variant: "ghost", size: "sm" })}
+          >
+            <ExternalLink className="size-3.5" /> 查看
+          </a>
           <Button size="sm" disabled={saving || legacyOnly} onClick={() => void save()}>
             {saving ? (
               <LoaderCircle className="size-3.5 animate-spin" />

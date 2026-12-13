@@ -74,7 +74,6 @@
     "nodemailer": "^10.0.0",
     "p5": "2.3.4",
     "pg": "^8.20.0",
-    "radix-ui": "^1.4.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-hook-form": "7.91.0",

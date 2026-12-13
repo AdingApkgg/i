@@ -1,5 +1,5 @@
 import { waifuSay } from "@i/live2d";
-import { Button, Card } from "@i/ui";
+import { buttonVariants, Card } from "@i/ui";
 import { useEffect } from "react";
 import { Link } from "react-router";
 
@@ -17,16 +17,12 @@ export function NotFoundView() {
         <h1 className="text-lg font-semibold">这一页迷路了</h1>
         <p className="text-sm text-muted-foreground">链接可能已经失效，或者内容被搬到了别处 ✿</p>
         <div className="mt-4 flex gap-2">
-          <Button asChild>
-            <Link prefetch="intent" to="/">
-              回首页
-            </Link>
-          </Button>
-          <Button asChild variant="soft">
-            <Link prefetch="intent" to="/blog">
-              去看博客
-            </Link>
-          </Button>
+          <Link prefetch="intent" to="/" className={buttonVariants()}>
+            回首页
+          </Link>
+          <Link prefetch="intent" to="/blog" className={buttonVariants({ variant: "soft" })}>
+            去看博客
+          </Link>
         </div>
       </div>
     </Card>

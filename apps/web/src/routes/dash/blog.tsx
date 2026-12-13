@@ -1,4 +1,4 @@
-import { Button, Card, cn } from "@i/ui";
+import { buttonVariants, Card, cn } from "@i/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
 import { Link } from "react-router";
@@ -43,11 +43,9 @@ export default function DashBlog() {
         <h1 className="text-xl font-bold sm:text-2xl">博客</h1>
         <div className="flex flex-wrap items-center gap-2">
           <ContentBackupButton />
-          <Button asChild>
-            <Link prefetch="intent" to="/dash/blog/new">
-              <Plus className="size-4" /> 写文章
-            </Link>
-          </Button>
+          <Link prefetch="intent" to="/dash/blog/new" className={buttonVariants()}>
+            <Plus className="size-4" /> 写文章
+          </Link>
         </div>
       </div>
       <Card className="mt-4 overflow-hidden">
