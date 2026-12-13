@@ -1,11 +1,16 @@
 import {
   AmbientLight,
+  BoxGeometry,
+  type BufferGeometry,
   ConeGeometry,
   CylinderGeometry,
   DirectionalLight,
   Group,
+  InstancedMesh,
   Mesh,
   MeshStandardNodeMaterial,
+  Object3D,
+  OctahedronGeometry,
   OrthographicCamera,
   Scene,
   SRGBColorSpace,
@@ -53,7 +58,7 @@ export async function mountCastle(
     antialias: true,
   });
   renderer.outputColorSpace = SRGBColorSpace;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 768 ? 1.25 : 1.5));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 800 ? 1 : 1.5));
   renderer.setClearColor(0x000000, 0);
   const scene = new Scene();
   const castle = new Group();
@@ -68,9 +73,10 @@ export async function mountCastle(
   const stone = new MeshStandardNodeMaterial({ roughness: 0.8, metalness: 0.12 });
   const gold = new MeshStandardNodeMaterial({ roughness: 0.5, metalness: 0.45 });
   const crimson = new MeshStandardNodeMaterial({ roughness: 0.7 });
-  const geometries = new Set<CylinderGeometry | ConeGeometry | TorusGeometry>();
+  const lantern = new MeshStandardNodeMaterial();
+  const geometries = new Set<BufferGeometry>();
   const mesh = (
-    geometry: CylinderGeometry | ConeGeometry | TorusGeometry,
+    geometry: BufferGeometry,
     material: MeshStandardNodeMaterial,
     x: number,
     y: number,
@@ -108,6 +114,30 @@ export async function mountCastle(
   const orbit = mesh(new TorusGeometry(3.15, 0.008, 4, 96), gold, 0, -0.1);
   orbit.rotation.set(Math.PI / 2 + 0.13, 0, -0.1);
 
+  // 一圈窗格共用一次提交；夜晚提高自发光强度，不需要全屏后处理。
+  const pane = new BoxGeometry(0.055, 0.085, 0.025);
+  geometries.add(pane);
+  const windows = new InstancedMesh(pane, lantern, 96);
+  const stamp = new Object3D();
+  for (let i = 0; i < windows.count; i++) {
+    const row = Math.floor(i / 32);
+    const angle = (i * Math.PI) / 16;
+    const radius = 2.37 - row * 0.31;
+    stamp.position.set(radius * Math.sin(angle), 0.93 - row * 0.43, radius * Math.cos(angle));
+    stamp.rotation.y = angle;
+    stamp.updateMatrix();
+    windows.setMatrixAt(i, stamp.matrix);
+  }
+  castle.add(windows);
+  const rock = new OctahedronGeometry(1);
+  const islands = Array.from({ length: 7 }, (_, i) => {
+    const shard = mesh(rock, i % 3 === 0 ? gold : stone, 0, 0);
+    const r = 0.08 + (i % 3) * 0.06;
+    shard.scale.set(r, r * 1.65, r * 0.8);
+    return shard;
+  });
+  let intense = false;
+  let submissions = 0;
   let disposed = false;
   let frame = 0;
   let last = 0;
@@ -115,32 +145,34 @@ export async function mountCastle(
   let pointerX = 0;
   let pointerY = 0;
   let running = false;
-  let prepared = false;
+
   const hero = host.closest<HTMLElement>("[data-home-hero]")!;
   const dark = matchMedia("(prefers-color-scheme: dark)");
   const theme = () => {
     const style = getComputedStyle(host);
     stone.color.set(style.getPropertyValue("--muted").trim());
     gold.color.set(style.getPropertyValue("--sao-gold").trim());
-    crimson.color.set(style.getPropertyValue("--primary").trim());
+    crimson.color.set(style.getPropertyValue("--sao-crimson").trim());
+    lantern.color.copy(gold.color);
+    lantern.emissive.set(style.getPropertyValue("--sao-selection").trim());
     sun.intensity = dark.matches ? 1.8 : 3.5;
-    if (prepared && !running && !disposed) renderer.render(scene, camera);
   };
   const resize = () => {
+    if (disposed) return;
     const width = Math.max(1, host.clientWidth);
     const height = Math.max(1, host.clientHeight);
     const aspect = width / height;
-    camera.left = -4.1 * aspect;
-    camera.right = 4.1 * aspect;
-    camera.top = 4.1;
-    camera.bottom = -4.1;
+    const span = Math.max(3.9, 3.7 / aspect);
+    camera.left = -span * aspect;
+    camera.right = span * aspect;
+    camera.top = span;
+    camera.bottom = -span;
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
-    if (prepared && !running && !disposed) renderer.render(scene, camera);
   };
   const point = (event: PointerEvent) => {
     if (event.pointerType !== "mouse" || !running) return;
-    const bounds = hero.getBoundingClientRect();
+    const bounds = (host.closest(".scene-field") ?? hero).getBoundingClientRect();
     pointerX = ((event.clientX - bounds.left) / bounds.width - 0.5) * 2;
     pointerY = ((event.clientY - bounds.top) / bounds.height - 0.5) * 2;
   };
@@ -161,12 +193,17 @@ export async function mountCastle(
     canvas.removeEventListener("webglcontextlost", lost);
     signal.removeEventListener("abort", dispose);
     for (const geometry of geometries) geometry.dispose();
-    for (const material of [stone, gold, crimson]) material.dispose();
-    // Three 不负责销毁外部传入的 device，因此在渲染器释放完成后显式销毁。
+    windows.dispose();
+    for (const material of [stone, gold, crimson, lantern]) material.dispose();
+    // Three 不负责销毁外部传入的 device 或画布上下文，避免路由往返耗尽 GPU 配额。
     void renderer
       .dispose()
       .catch(() => {})
-      .finally(() => device?.destroy());
+      .finally(() => {
+        device?.destroy();
+        if (context && !context.isContextLost())
+          context.getExtension("WEBGL_lose_context")?.loseContext();
+      });
     canvas.remove();
   };
   const fail = () => {
@@ -180,19 +217,37 @@ export async function mountCastle(
   const draw = (now: number) => {
     if (!running || disposed) return;
     frame = requestAnimationFrame(draw);
-    if (now - last < 1000 / 30) return;
-    elapsed += Math.min(now - last, 50) / 1000;
+    if (now - last < 1000 / (intense ? 30 : 12) - 1) return;
+    elapsed += (Math.min(now - last, 120) / 1000) * (intense ? 1.9 : 1);
     last = now;
-    castle.rotation.y += (-0.3 + pointerX * 0.14 - castle.rotation.y) * 0.05;
-    castle.rotation.x += (pointerY * 0.045 - castle.rotation.x) * 0.05;
-    castle.position.y = Math.sin(elapsed * 0.45) * 0.055;
+    const follow = intense ? 0.38 : 0.12;
+    castle.rotation.y +=
+      (-0.3 + Math.sin(elapsed * 0.17) * 0.22 + pointerX * follow - castle.rotation.y) * 0.12;
+    castle.rotation.x += (pointerY * follow * 0.32 - castle.rotation.x) * 0.12;
+    castle.position.y = Math.sin(elapsed * 0.75) * 0.1;
+    orbit.rotation.x = Math.PI / 2 + Math.cos(elapsed * 0.34) * 0.22;
+    orbit.rotation.y = Math.sin(elapsed * 0.25) * 0.27;
+    lantern.emissiveIntensity = dark.matches ? 1.9 + Math.sin(elapsed * 1.7) * 0.6 : 0.15;
+    islands.forEach((shard, i) => {
+      const angle = i * 2.4 + elapsed * 0.13;
+      shard.position.set(
+        Math.sin(angle) * 3.1,
+        -0.55 + Math.sin(elapsed + i) * 0.22 + (i % 3) * 0.44,
+        Math.cos(angle) * 3.1,
+      );
+      shard.rotation.set(angle, angle * 2, 0.23);
+    });
     try {
       renderer.render(scene, camera);
+      canvas.dataset.frame = String(++submissions);
     } catch {
       fail();
     }
   };
   const layer: SceneLayer = {
+    setPerformance(value) {
+      intense = value;
+    },
     setRunning(value) {
       if (disposed || value === running) return;
       running = value;
@@ -218,8 +273,7 @@ export async function mountCastle(
       dispose();
       return null;
     }
-    prepared = true;
-    renderer.render(scene, camera);
+    canvas.dataset.frame = "0";
     renderer.onDeviceLost = fail;
     canvas.dataset.renderer = "isWebGPUBackend" in renderer.backend ? "webgpu" : "webgl";
     canvas.addEventListener("webglcontextlost", lost);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createContext, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { checkWebGpu, type GateReason } from "@/lib/webgpu-gate";
 import "./webgpu-gate.css";
@@ -10,14 +10,12 @@ const DETECTED: Record<GateReason, string> = {
   error: "检测 WebGPU 时出错，多半是 GPU 进程或驱动不可用。",
 };
 
-/**
- * WebGPU 闸门：检测不过就整站只显示这一屏。
- *
- * 不做任何降级或响应式替代——首屏场景与看板娘都依赖 WebGPU，
- * 能跑和不能跑之间没有中间档，所以要求访客换平台或浏览器（2026-11 决定）。
- * 检测通过后在客户端卸载，`html[data-webgpu-gate]` 也只在不通过时挂上。
+// 通过准入才启动首屏绘制；验证环境直接走 WebGL，不向软件适配器申请设备。
+export const SceneBackend = createContext<"webgpu" | "webgl" | null>(null);
+
+/** 准入失败只显示闸门，`html[data-webgpu-gate]` 也只在不通过时挂上。
  */
-export function WebGpuGate({ enabled }: { enabled: boolean }) {
+export function WebGpuGate({ enabled, children }: { enabled: boolean; children: ReactNode }) {
   const [verdict, setVerdict] = useState<{ ok: boolean; reason?: GateReason } | null>(null);
   const retryRef = useRef<HTMLButtonElement>(null);
 
@@ -53,8 +51,24 @@ export function WebGpuGate({ enabled }: { enabled: boolean }) {
     if (blocked) retryRef.current?.focus({ preventScroll: true });
   }, [blocked]);
 
-  if (!blocked) return null;
+  const backend = !enabled ? "webgl" : verdict?.ok ? "webgpu" : null;
+  return (
+    <SceneBackend value={backend}>
+      {children}
+      {reason && <Blocked reason={reason} check={check} retryRef={retryRef} />}
+    </SceneBackend>
+  );
+}
 
+function Blocked({
+  reason,
+  check,
+  retryRef,
+}: {
+  reason: GateReason;
+  check: () => void;
+  retryRef: React.RefObject<HTMLButtonElement | null>;
+}) {
   // 挂到 body 下，才能用 CSS 把其余节点一起藏掉（否则闸门自己也跟着消失）。
   return createPortal(
     <div
@@ -71,7 +85,7 @@ export function WebGpuGate({ enabled }: { enabled: boolean }) {
           这台设备暂时进不来
         </h1>
         <p className="webgpu-gate-lead" id="webgpu-gate-lead">
-          站内的浮空城首屏和看板娘都由 WebGPU 实时渲染。检测没通过，就先停在这里—— 换一个支持 WebGPU
+          本站要求设备支持硬件加速的 WebGPU。检测没通过，请换一个支持 WebGPU
           的浏览器或设备再打开，不会让你看到半截页面。
         </p>
         <p className="webgpu-gate-detected">检测结果：{DETECTED[reason]}</p>

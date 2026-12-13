@@ -28,35 +28,17 @@ import {
  * 状态在 stores/player.ts（zustand）：这里负责 Video.js 实例、可视化和界面；
  * 文章里的选播行直接调用 usePlayerStore 的 play() 换队列。
  */
-import {
-  AnimatePresence,
-  animate,
-  type MotionValue,
-  motion,
-  motionValue,
-  useMotionValue,
-  useReducedMotion,
-  useTransform,
-} from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { fetchMeting, type MetingSong } from "@/lib/meting";
+import { useMotionPreference } from "@/lib/motion-preference";
 import { useCurrentSong, usePlayerStore } from "@/stores/player";
 import { LyricsPanel } from "./lyrics-panel";
+import { MusicSpectrum, useMusicSpectrum } from "./music-spectrum";
 import { MusicPlayButton } from "./play-button";
 
 /** 旧站左下角全局歌单 (netease). */
 const DEFAULT_PLAYLIST = "8932390";
-
-// fftSize 256 → 128 bins；粗略对数分带（同 adx-dl）。
-const EQ_BANDS: ReadonlyArray<readonly [number, number]> = [
-  [1, 4],
-  [4, 8],
-  [8, 16],
-  [16, 32],
-  [32, 64],
-];
-const BAR_REST = 0.15;
-const LOW_BINS = 8;
 
 const setPlayer = usePlayerStore.setState;
 
@@ -202,110 +184,22 @@ function MusicPlayerReady() {
     if (audio.muted !== muted) player.setMuted(muted);
   }, [player, volume, muted]);
 
-  // ---- 音频响应视觉（adx-dl 式防御：CORS 不通则永久降级，绝不弄哑播放）----
-  const reduced = useReducedMotion();
-  const audioCtxRef = useRef<AudioContext | null>(null);
-  const analyserRef = useRef<AnalyserNode | null>(null);
-  const dataRef = useRef<Uint8Array | null>(null);
-  const rafRef = useRef(0);
-  const deadRef = useRef(false);
   const [corsMode, setCorsMode] = useState<"anonymous" | undefined>("anonymous");
-  const [analyserReady, setAnalyserReady] = useState(false);
-  const glow = useMotionValue(0);
-  const glowOpacity = useTransform(glow, [0, 1], [0.12, 0.8]);
-  const glowScale = useTransform(glow, [0, 1], [0.95, 1.18]);
-  const [bars] = useState(() => EQ_BANDS.map(() => motionValue(BAR_REST)));
-
-  const stopLoop = useCallback(() => {
-    if (rafRef.current) cancelAnimationFrame(rafRef.current);
-    rafRef.current = 0;
-    animate(glow, 0, { duration: 0.5 });
-    for (const b of bars) animate(b, BAR_REST, { duration: 0.4 });
-  }, [glow, bars]);
-
-  const startLoop = useCallback(() => {
-    const analyser = analyserRef.current;
-    if (rafRef.current || !analyser) return;
-    if (!dataRef.current || dataRef.current.length !== analyser.frequencyBinCount)
-      dataRef.current = new Uint8Array(analyser.frequencyBinCount);
-    const data = dataRef.current;
-    const tick = () => {
-      const audio = audioRef.current;
-      if (!audio || audio.paused || document.hidden) {
-        rafRef.current = 0;
-        return;
-      }
-      analyser.getByteFrequencyData(data as Uint8Array<ArrayBuffer>);
-      let low = 0;
-      for (let i = 0; i < LOW_BINS; i++) low += data[i] ?? 0;
-      glow.set(low / (LOW_BINS * 255));
-      EQ_BANDS.forEach(([s, e], b) => {
-        let sum = 0;
-        for (let i = s; i < e; i++) sum += data[i] ?? 0;
-        bars[b]?.set(BAR_REST + (sum / ((e - s) * 255)) * (1 - BAR_REST));
-      });
-      rafRef.current = requestAnimationFrame(tick);
-    };
-    rafRef.current = requestAnimationFrame(tick);
-  }, [glow, bars]);
-
-  const wireAnalyser = useCallback(async () => {
-    if (reduced || deadRef.current) return;
-    if (analyserRef.current) {
-      void audioCtxRef.current?.resume().catch(() => {});
-      startLoop();
-      return;
-    }
-    const audio = audioRef.current;
-    const src = audio?.currentSrc;
-    if (audio?.crossOrigin !== "anonymous" || !src) return;
-    let ctx: AudioContext | null = null;
-    try {
-      ctx = new AudioContext();
-      const head = await fetch(src, { method: "HEAD", mode: "cors" });
-      if (!head.ok || audioRef.current !== audio || deadRef.current) throw new Error("no cors");
-      const source = ctx.createMediaElementSource(audio);
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 256;
-      analyser.smoothingTimeConstant = 0.75;
-      source.connect(analyser);
-      analyser.connect(ctx.destination);
-      void ctx.resume().catch(() => {});
-      audioCtxRef.current = ctx;
-      analyserRef.current = analyser;
-      setAnalyserReady(true);
-      if (!audio.paused) startLoop();
-    } catch {
-      deadRef.current = true;
-      void ctx?.close().catch(() => {});
-    }
-  }, [reduced, startLoop]);
-
-  const clearAnalyser = useCallback(() => {
-    stopLoop();
-    void audioCtxRef.current?.close().catch(() => {});
-    audioCtxRef.current = null;
-    analyserRef.current = null;
-    audioRef.current = null;
-    setAnalyserReady(false);
-  }, [stopLoop]);
-  useEffect(() => () => clearAnalyser(), [clearAnalyser]);
+  const { detach, resume, setPlaying, ...spectrum } = useMusicSpectrum();
 
   const handleError = useCallback(() => {
     if (errorHandled.current) return;
     errorHandled.current = true;
     setPlayer({ playing: false });
     if (corsMode) {
-      deadRef.current = true;
-      clearAnalyser();
       setCorsMode(undefined);
       setAttempt((n) => n + 1);
     } else setFailed(true);
-  }, [corsMode, clearAnalyser]);
+  }, [corsMode]);
 
   const attachAudio = useCallback(
     (audio: HTMLAudioElement | null) => {
-      clearAnalyser();
+      if (audioRef.current && audioRef.current !== audio) detach();
       audioRef.current = audio;
       if (audio) {
         errorHandled.current = false;
@@ -314,7 +208,7 @@ function MusicPlayerReady() {
         audio.muted = preferences.muted;
       }
     },
-    [clearAnalyser],
+    [detach],
   );
 
   return (
@@ -331,8 +225,11 @@ function MusicPlayerReady() {
           intent.current = true;
           setOwnsMediaSession(true);
           setPlayer({ playing: true });
-          void wireAnalyser();
+          resume();
         }}
+        onPlaying={(event) => setPlaying(event.currentTarget)}
+        onWaiting={() => setPlaying(null)}
+        onEmptied={() => setPlaying(null)}
         onPause={(event) => {
           // 同时覆盖键盘和系统媒体按键；换源与错误引起的暂停不能改写恢复意图。
           if (
@@ -342,7 +239,7 @@ function MusicPlayerReady() {
           )
             intent.current = false;
           setPlayer({ playing: false });
-          stopLoop();
+          setPlaying(null);
         }}
         onEnded={next}
         onVolumeChange={(event) => {
@@ -354,10 +251,7 @@ function MusicPlayerReady() {
       />
       <PlayerDock
         visuals={{
-          analyserReady,
-          glowOpacity,
-          glowScale,
-          bars,
+          ...spectrum,
           failed,
           setPlayIntent: (play) => {
             intent.current = play;
@@ -375,14 +269,14 @@ function MusicPlayerReady() {
 
 // ---------------- UI ----------------
 
-interface Visuals {
+interface Visuals
+  extends Pick<
+    ReturnType<typeof useMusicSpectrum>,
+    "observe" | "bins" | "glowOpacity" | "glowScale"
+  > {
   failed: boolean;
   retry: () => void;
   setPlayIntent: (play: boolean) => void;
-  analyserReady: boolean;
-  glowOpacity: MotionValue<number>;
-  glowScale: MotionValue<number>;
-  bars: MotionValue<number>[];
 }
 
 function PlayerDock({ visuals }: { visuals: Visuals }) {
@@ -390,22 +284,31 @@ function PlayerDock({ visuals }: { visuals: Visuals }) {
   const expanded = usePlayerStore((s) => s.expanded);
   if (!current) return null;
   return (
-    <div className="music-player-dock fixed bottom-[calc(var(--site-nav-height)+1rem)] left-4 z-40 hidden md:block lg:bottom-4 lg:left-52">
-      <AnimatePresence mode="wait" initial={false}>
-        {expanded ? (
-          <ExpandedPanel key="panel" song={current} visuals={visuals} />
-        ) : (
-          <MiniDisc key="mini" song={current} visuals={visuals} />
-        )}
-      </AnimatePresence>
-    </div>
+    <motion.div
+      layoutRoot
+      className="music-player-dock fixed bottom-[calc(var(--site-nav-height)+1rem)] left-4 z-40 hidden md:block lg:bottom-4 lg:left-52"
+    >
+      {/* 同一帧交接封面，不保留两套可聚焦的播放控件。 */}
+      {expanded ? (
+        <ExpandedPanel song={current} visuals={visuals} />
+      ) : (
+        <MiniDisc song={current} visuals={visuals} />
+      )}
+    </motion.div>
   );
 }
 
 function Cover({ song, size, visuals }: { song: MetingSong; size: number; visuals: Visuals }) {
   const spinning = usePlayerStore((s) => s.playing);
+  const reduce = useMotionPreference();
   return (
-    <span className="relative inline-block shrink-0" style={{ width: size, height: size }}>
+    <motion.span
+      layoutId={reduce ? undefined : "music-player-cover"}
+      layoutAnchor={{ x: 0, y: 1 }}
+      transition={{ layout: { type: "spring", stiffness: 330, damping: 32 } }}
+      className="relative inline-block shrink-0"
+      style={{ width: size, height: size }}
+    >
       <motion.span
         aria-hidden
         className="absolute inset-0 rounded-full bg-primary blur-md"
@@ -417,7 +320,7 @@ function Cover({ song, size, visuals }: { song: MetingSong; size: number; visual
           alt=""
           className="relative h-full w-full rounded-full border-2 border-card object-cover shadow-md"
           style={{
-            animation: "spin 14s linear infinite",
+            animation: reduce ? "none" : "spin 14s linear infinite",
             animationPlayState: spinning ? "running" : "paused",
           }}
         />
@@ -426,7 +329,7 @@ function Cover({ song, size, visuals }: { song: MetingSong; size: number; visual
           <Music2 className="size-5" />
         </span>
       )}
-    </span>
+    </motion.span>
   );
 }
 
@@ -434,19 +337,14 @@ function MiniDisc({ song, visuals }: { song: MetingSong; visuals: Visuals }) {
   const playing = usePlayerStore((s) => s.playing);
   const expand = usePlayerStore((s) => s.expand);
   return (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.6 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.6 }}
-      transition={{ type: "spring", stiffness: 400, damping: 26 }}
-      className="relative"
-    >
+    <div className="relative">
       <button
         type="button"
+        ref={visuals.observe}
         onClick={expand}
         title={`${song.name} — ${song.artist}`}
         aria-label="展开音乐播放器"
-        className="block"
+        className="block rounded-full motion-safe:transition-transform motion-safe:hover:scale-105 motion-safe:active:scale-95"
       >
         <Cover song={song} size={52} visuals={visuals} />
       </button>
@@ -461,7 +359,7 @@ function MiniDisc({ song, visuals }: { song: MetingSong; visuals: Visuals }) {
           <Play className="size-3 fill-current" />
         )}
       </MusicPlayButton>
-    </motion.div>
+    </div>
   );
 }
 
@@ -488,33 +386,23 @@ function ExpandedPanel({ song, visuals }: { song: MetingSong; visuals: Visuals }
   const showQueue = usePlayerStore((s) => s.showQueue);
   const showLyrics = usePlayerStore((s) => s.showLyrics);
   const { collapse, next, prev, toggleQueue, toggleLyrics } = usePlayerStore.getState();
+  const reduce = useMotionPreference();
   return (
     <motion.div
-      initial={{ opacity: 0, y: 16, scale: 0.92 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, y: 16, scale: 0.92 }}
-      transition={{ type: "spring", stiffness: 380, damping: 30 }}
+      initial={reduce ? false : { opacity: 0.45 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.18 }}
+      layoutScroll
       className="max-h-[calc(100dvh-2rem)] w-72 overflow-y-auto rounded-lg border border-border bg-card/95 p-3 shadow-lg backdrop-blur"
     >
       {/* header */}
-      <div className="flex items-center gap-3">
+      <div ref={visuals.observe} className="flex items-center gap-3">
         <Cover song={song} size={44} visuals={visuals} />
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold">{song.name}</div>
           <div className="truncate text-xs text-muted-foreground">{song.artist}</div>
         </div>
-        {visuals.analyserReady && (
-          <div aria-hidden className="flex h-5 shrink-0 items-end gap-0.5">
-            {visuals.bars.map((bar, i) => (
-              <motion.span
-                // biome-ignore lint/suspicious/noArrayIndexKey: static band count
-                key={i}
-                className="h-full w-0.75 origin-bottom rounded-full bg-primary/80"
-                style={{ scaleY: bar }}
-              />
-            ))}
-          </div>
-        )}
+        {visuals.bins && <MusicSpectrum bins={visuals.bins} />}
         <button
           type="button"
           onClick={collapse}
@@ -558,7 +446,7 @@ function ExpandedPanel({ song, visuals }: { song: MetingSong; visuals: Visuals }
           <MusicPlayButton
             onIntent={visuals.setPlayIntent}
             label={playing ? "暂停" : "播放"}
-            className="grid size-9 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm transition hover:brightness-105 active:scale-95"
+            className="grid size-9 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm hover:brightness-105"
           >
             {playing ? (
               <Pause className="size-4 fill-current" />
@@ -601,6 +489,7 @@ function ExpandedPanel({ song, visuals }: { song: MetingSong; visuals: Visuals }
 }
 
 function Queue() {
+  const reduce = useMotionPreference();
   const currentRef = useRef<HTMLButtonElement>(null);
   const queue = usePlayerStore((s) => s.queue);
   const index = usePlayerStore((s) => s.index);
@@ -613,7 +502,7 @@ function Queue() {
       initial={{ height: 0, opacity: 0 }}
       animate={{ height: "auto", opacity: 1 }}
       exit={{ height: 0, opacity: 0 }}
-      transition={{ duration: 0.22, ease: "easeOut" }}
+      transition={{ duration: reduce ? 0 : 0.22, ease: "easeOut" }}
       className="overflow-hidden"
     >
       <section

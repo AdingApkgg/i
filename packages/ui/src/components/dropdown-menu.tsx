@@ -18,6 +18,8 @@ export function DropdownMenuContent({
           data-slot="dropdown-menu-content"
           className={cn(
             "max-h-(--available-height) overflow-y-auto rounded-md border border-border bg-popover p-1 text-sm text-foreground shadow-lg outline-none",
+            "origin-(--transform-origin) motion-safe:transition-[scale,opacity] motion-safe:duration-150 motion-safe:ease-out",
+            "motion-safe:data-starting-style:scale-95 motion-safe:data-starting-style:opacity-0 motion-safe:data-ending-style:scale-95 motion-safe:data-ending-style:opacity-0",
             className,
           )}
           {...props}

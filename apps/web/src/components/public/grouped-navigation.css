@@ -38,7 +38,7 @@
   letter-spacing: -0.045em;
 }
 .public-brand::after,
-.reading-identity h1::after {
+.reading-gem {
   content: "";
   display: inline-block;
   width: 0.14em;

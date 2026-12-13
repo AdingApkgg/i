@@ -6,13 +6,13 @@
 
 ## 技术栈
 
-- **运行时/工具链**: Node 24 LTS + bun(包管理 / 脚本)+ turborepo(单应用 + 共享包)
+- **运行时/工具链**: Node 26 LTS + bun(包管理 / 脚本)+ turborepo(单应用 + 共享包)
 - **框架**: React Router 8(framework mode,SSR)+ Vite 8 + React 19 + TypeScript
 - **服务端**: Hono(react-router-hono-server)· oRPC + @tanstack/react-query
 - **数据**: Drizzle ORM(node-postgres)+ Postgres + Redis
 - **认证**: better-auth(管理员 + 访客账号)
 - **样式**: Tailwind v4 + shadcn/ui（Base UI） · Asuna 红白前台 / 冷调深色模式 + Live2D 看板娘，[设计说明](docs/asuna-design.md)
-- **动效**: Motion（状态 / 布局 / 手势）+ GSAP（首页时间轴 / 滚动编排）+ Anime.js（SVG / 切角菜单），[分工与验证](docs/animation.md)
+- **动效**: Motion（状态 / 布局 / 手势）+ GSAP（首页时间轴 / 滚动编排）+ Anime.js（标题刻线 / 导航图标 / 博文年轴）+ Three.js（浮岛 / 相册长廊）+ p5.js（光尘 / 换页 / 音乐频谱），[分工与验证](docs/animation.md)
 - **代码风格**: Biome
 - **对象存储**: SeaweedFS(S3 网关,相册上传)· aws4fetch · sharp 缩略图(WebP,按需生成)
 - **富文本**: Tiptap 3（后台编辑器，只在后台懒加载）· 正文存 Tiptap JSON（jsonb）· 前台自写 JSON → React 渲染，lowlight 代码高亮 + KaTeX 公式在服务端预渲染
@@ -54,7 +54,7 @@ WEB_PORT=13000 DB_PORT=15432 REDIS_PORT=16379 S3_PORT=18333 \
 ```bash
 bun install
 bun run db:migrate && bun run db:seed   # 需要 DATABASE_URL
-bun run dev                          # Node ≥ 24.19（见 .node-version）
+bun run dev                          # Node ≥ 26（见 .node-version）
 ```
 
 ## 测试
@@ -220,6 +220,7 @@ Cloudflare 默认不缓存 HTML，需要在面板里加一条缓存规则（「�
 > 旧版本（Next.js）给静态页发的是 `s-maxage=31536000`，会被缓存一年。
 
 **Caching → Cache Rules** 新建一条：
+
 - 匹配（Custom filter expression → Edit expression，域名换成你的）：
 
   ```

@@ -31,6 +31,7 @@
 **Files:** Create `apps/web/src/lib/lyrics.ts`, `apps/web/src/lib/lyrics.test.ts`.
 
 **Interfaces:**
+
 - Produces `parseLyrics(text: string): { lines: { time: number; text: string }[]; text: string[] }`, `activeLyricIndex(lines, time): number`, `loadLyrics(source: string, signal?: AbortSignal): Promise<ParsedLyrics>`。
 - `lines` 按秒排序、相同时间合并文本；`text` 为无时间戳正文；未开始时索引 -1。
 

@@ -146,7 +146,11 @@ test("视频：点击前不加载，标准控制可播放 MP4 和带参数 HLS�
       .poll(() => player.locator("video").evaluate((el: HTMLVideoElement) => el.currentTime))
       .toBeGreaterThan(0.2);
     await player.hover();
-    await player.getByRole("button", { name: "暂停", exact: true }).click();
+    // Video.js 同时提供中央浮层和主控制栏，这里验证控制栏的播放状态。
+    await player
+      .locator(".video-controls-primary")
+      .getByRole("button", { name: "暂停", exact: true })
+      .click();
     await expect(player.locator("video")).toHaveJSProperty("paused", true);
   }
   const failed = videos.nth(2);

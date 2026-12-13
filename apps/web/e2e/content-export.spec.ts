@@ -62,13 +62,19 @@ test.describe("正文导出（管理员）", () => {
     expect(exportButton!.x).toBeGreaterThanOrEqual(0);
     expect(exportButton!.x + exportButton!.width).toBeLessThanOrEqual(390);
 
-    const downloadMenu = async (label: string) => {
+    const downloadMenu = async (label: string, reducedMotion: "reduce" | "no-preference") => {
+      await page.emulateMedia({ reducedMotion });
       await page.getByRole("button", { name: "导出", exact: true }).click();
+      const menu = page.getByRole("menu");
+      await expect(menu).toBeVisible();
+      const duration = await menu.evaluate((el) => getComputedStyle(el).transitionDuration);
+      if (reducedMotion === "no-preference") expect(duration).not.toBe("0s");
+      else expect(duration).toBe("0s");
       const pending = page.waitForEvent("download");
       await page.getByRole("menuitem", { name: label, exact: true }).click();
       return pending;
     };
-    const json = await downloadMenu("JSON 备份");
+    const json = await downloadMenu("JSON 备份", "no-preference");
     expect(json.suggestedFilename()).toBe(`post-${slug}.json`);
     const data = JSON.parse(await readFile((await json.path())!, "utf8"));
     expect(data.posts).toHaveLength(1);
@@ -81,7 +87,7 @@ test.describe("正文导出（管理员）", () => {
     expect(JSON.stringify(data.posts[0].content)).toContain("加粗内容");
     await page.setViewportSize({ width: 1440, height: 1000 });
 
-    const html = await downloadMenu("HTML 导出");
+    const html = await downloadMenu("HTML 导出", "reduce");
     expect(html.suggestedFilename()).toBe(`post-${slug}.html`);
     const htmlPath = testInfo.outputPath("article.html");
     await html.saveAs(htmlPath);

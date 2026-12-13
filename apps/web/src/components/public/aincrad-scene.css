@@ -17,12 +17,14 @@
 .aincrad-castle,
 .aincrad-fallback {
   position: absolute;
-  inset: 0 8% 3rem 34%;
-  width: 58%;
-  height: calc(100% - 3rem);
+  top: 1%;
+  left: 47%;
+  translate: -50% 0;
+  width: 39%;
+  height: 53%;
 }
 .aincrad-castle {
-  opacity: 0.78;
+  opacity: 0.74;
 }
 .aincrad-castle canvas,
 .aincrad-dust canvas {
@@ -51,52 +53,48 @@
   position: absolute;
   inset: 0;
 }
-.aincrad-motion-toggle {
+/* 两道云带掠过浮岛下缘，跟随首屏景深，不接管输入。 */
+.aincrad-castle::after {
+  content: "";
   position: absolute;
-  top: 1rem;
-  right: 1rem;
-  z-index: 3;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  min-width: 44px;
-  min-height: 36px;
-  padding: 0.4rem 0.7rem;
-  color: var(--muted-foreground);
-  background: var(--sao-panel);
-  border: 1px solid var(--border);
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
+  inset: 48% -22% 0;
+  background:
+    radial-gradient(ellipse 46% 14% at 37% 46%, var(--sao-panel), transparent),
+    radial-gradient(ellipse 35% 17% at 67% 55%, var(--background), transparent),
+    radial-gradient(ellipse 28% 9% at 55% 70%, var(--card), transparent);
+  transform: skewY(-6deg);
+  opacity: 0.82;
 }
-.aincrad-motion-toggle:hover {
-  color: var(--primary);
-  border-color: var(--sao-line);
+.reading-stage[data-scene-mode="performance"] .aincrad-castle {
+  opacity: 1;
 }
-.aincrad-motion-toggle:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 3px;
-}
-@media (max-width: 767px) {
+@media (max-width: 1199px) {
   .aincrad-castle,
   .aincrad-fallback {
-    inset: auto auto 2.5rem -10%;
-    width: 90%;
-    height: 350px;
+    top: 0;
+    height: 44%;
+    left: 51%;
   }
-  .aincrad-castle {
-    opacity: 0.65;
+}
+@media (max-width: 799px) {
+  .aincrad-castle,
+  .aincrad-fallback {
+    left: 80%;
+    width: 42%;
+    height: 165px;
   }
   .aincrad-horizon {
-    inset: 42% -20% 0 -20%;
+    inset: 0 -20% 0 0;
   }
-  .aincrad-motion-toggle {
-    top: auto;
-    right: auto;
-    left: 0.8rem;
-    bottom: 3.8rem;
-    min-height: 44px;
+}
+/* 窄屏给第三个演出按钮留出完整的触控行，切换模式时不挪动塔尖。 */
+@media (max-width: 460px) {
+  .aincrad-castle,
+  .aincrad-fallback {
+    top: 58px;
+    left: 82%;
+    width: 35%;
+    height: 100px;
   }
 }
 @media (prefers-color-scheme: dark) {

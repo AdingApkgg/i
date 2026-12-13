@@ -31,6 +31,7 @@
 **Files:** Create `apps/web/src/lib/bangumi/types.ts`, `merge.ts`, `merge.test.ts`, `api.server.ts`, `api.server.test.ts`.
 
 **Interfaces:**
+
 - `CollectionState {type:number;rate:number;comment:string;private:boolean;episodes:Record<string,number>}`。
 - `AnimeMetadata {id:number;name:string;nameCn:string;image:string;date:string;eps:number;score:number|null;episodes:EpisodeInfo[]}`。
 - `mergeCollection(base:CollectionState|null, local:CollectionState|null, remote:CollectionState|null, choices?:Record<string,'local'|'remote'>): {merged:CollectionState|null;conflicts:string[];push:boolean;pull:boolean;missingRemote:boolean}`。
@@ -45,6 +46,7 @@
 **Files:** Modify `packages/db/src/schema.ts`; generate `packages/db/drizzle/0002_*.sql` and meta; Create `apps/web/src/server/bangumi/{repository,service,scheduler}.ts`, `service.test.ts`, `apps/web/src/server/routers/bangumi.ts`; Modify `apps/web/src/server/router.ts`, `apps/web/src/hono.ts`, `.env.example`, compose environment blocks.
 
 **Interfaces:**
+
 - Schema exports `bangumiAccount`, `bangumiEntry`, `bangumiRun`；JSON 字段类型与 Task 1 一致。
 - Service consumes `Db` and `BangumiClient`，produces `createPreview(db,client)`, `confirmPreview(db,client,runId,choices)`, `synchronize(db,client)`, `saveEntry(db,id,revision,state)`；异步运行记录通过后台查询轮询。
 - Router `bangumi` produces admin `status/list/add/update/preview/run/apply/sync/settings` 与 public `publicList`，公开输出显式投影字段。

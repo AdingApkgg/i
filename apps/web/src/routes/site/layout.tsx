@@ -3,6 +3,7 @@ import { isRouteErrorResponse, Outlet, useLocation, useRevalidator } from "react
 import { PageTransition } from "@/components/motion";
 import { ErrorView } from "@/components/public/error-view";
 import { NotFoundView } from "@/components/public/not-found-view";
+import { RouteParticles } from "@/components/public/route-particles";
 import { SiteHeader } from "@/components/public/site-header";
 import { seo } from "@/lib/seo";
 import type { Route } from "./+types/layout";
@@ -13,6 +14,7 @@ function Chrome({ children }: { children: ReactNode }) {
   return (
     <div className="public-chrome">
       <SiteHeader />
+      <RouteParticles pathname={pathname} />
       <main
         className={
           pathname === "/" ? "public-main public-main-home" : "public-main public-main-content"

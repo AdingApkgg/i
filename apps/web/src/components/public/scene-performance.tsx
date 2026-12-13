@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AincradScene } from "./aincrad-scene";
 
 type Mode = "reading" | "performance";
 
@@ -11,8 +12,7 @@ const prefersSaveData = () =>
   Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
 
 /**
- * 首页演出模式：阅读态是静态的默认构图，演出态只由用户开启。
- * 抽象场景只有三层界面面片和一个共同视点，不绘制未经核验的城体实景；
+ * 两档共享首屏可见性与暂停开关，只有演出态开启面片呼吸和加强镜头；
  * 动画在减少动态、省流量、不支持 3D、离屏或页面隐藏时都停住。
  */
 export function ScenePerformance() {
@@ -20,14 +20,16 @@ export function ScenePerformance() {
   const toggleRef = useRef<HTMLButtonElement>(null);
   const stageRef = useRef<HTMLElement | null>(null);
   const runningRef = useRef(false);
+  const entered = useRef(false);
   const [enhanced, setEnhanced] = useState(false);
   const [mode, setMode] = useState<Mode>("reading");
   const [paused, setPaused] = useState(false);
   const [staticOnly, setStaticOnly] = useState(false);
-  const [visible, setVisible] = useState(true);
+  const [visible, setVisible] = useState(false);
   const [pageVisible, setPageVisible] = useState(true);
 
-  const running = mode === "performance" && !paused && !staticOnly && visible && pageVisible;
+  const drawing = enhanced && !paused && !staticOnly && visible && pageVisible;
+  const running = mode === "performance" && drawing;
   runningRef.current = running;
 
   const backToReading = useCallback(() => {
@@ -55,7 +57,7 @@ export function ScenePerformance() {
     setEnhanced(true);
     for (const query of [reduced, forced]) listen(query, "change", syncStatic);
     const connection = (navigator as Navigator & { connection?: EventTarget }).connection;
-    connection?.addEventListener("change", syncStatic, { signal: life.signal });
+    connection?.addEventListener?.("change", syncStatic, { signal: life.signal });
 
     const observer = new IntersectionObserver(
       (entries) => setVisible(entries.at(-1)?.isIntersecting ?? true),
@@ -124,6 +126,27 @@ export function ScenePerformance() {
   }, [mode, running, staticOnly]);
 
   useEffect(() => {
+    const home = fieldRef.current?.closest<HTMLElement>(".reading-home");
+    if (!home || !enhanced || staticOnly || paused || !pageVisible) return;
+    let disposed = false;
+    let stop: (() => void) | undefined;
+    void import("./reading-motion").then(
+      ({ startReadingMotion }) => {
+        if (disposed) return;
+        stop = startReadingMotion(home, !entered.current);
+        entered.current = true;
+      },
+      () => {
+        // 装饰分包不可用时保留 SSR 静态画面和演出控制。
+      },
+    );
+    return () => {
+      disposed = true;
+      stop?.();
+    };
+  }, [enhanced, staticOnly, paused, pageVisible]);
+
+  useEffect(() => {
     if (mode !== "performance") return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
@@ -138,7 +161,11 @@ export function ScenePerformance() {
   const status = !enhanced
     ? ""
     : mode === "reading"
-      ? "阅读态 · 动态未开启"
+      ? staticOnly
+        ? "阅读态 · 静态远景"
+        : paused
+          ? "阅读态 · 动态已暂停"
+          : "阅读态 · 轻量远景"
       : reducedSignal(staticOnly) === "reduced"
         ? "演出构图 · 跟随减少动态偏好"
         : staticOnly && prefersSaveData()
@@ -161,6 +188,11 @@ export function ScenePerformance() {
             <div className="scene-plane scene-plane-near" />
           </div>
         </div>
+        <AincradScene
+          key={staticOnly ? "static" : "dynamic"}
+          running={drawing}
+          performance={mode === "performance"}
+        />
       </div>
       {enhanced && (
         <fieldset className="scene-controls" aria-label="首页演出控制">
@@ -181,7 +213,7 @@ export function ScenePerformance() {
           </button>
           <button
             type="button"
-            disabled={mode !== "performance" || staticOnly}
+            disabled={staticOnly}
             aria-pressed={paused}
             onClick={() => setPaused((value) => !value)}
           >

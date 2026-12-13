@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
-// 旧城体／光尘的生命周期覆盖迁到 CSS3D；独立资源故障与 GPU 丢失覆盖真实 Live2D。
+// 三维远景、光尘、CSS3D 和 Live2D 的生命周期相互独立。
 // 这组回归在 WEBGPU_GATE=off 的预览上运行，不替代闸门自身的测试。
 const stage = (page: Page) => page.locator(".reading-stage");
 const field = (page: Page) => page.locator(".scene-field");
@@ -69,6 +69,68 @@ const legacyEngineRequests = (page: Page) => {
   return requests;
 };
 
+test("阅读态实绘浮岛与光尘，两档共用绘制层，暂停后不再提交帧", async ({ page }) => {
+  const diagnostics: string[] = [];
+  page.on("request", (request) => {
+    const url = request.url();
+    if (url.endsWith("/zh-CN.json") || url.includes("/npm/p5@")) diagnostics.push(url);
+  });
+  await page.goto("/");
+  const castle = field(page).locator("[data-castle-layer] canvas");
+  const dust = field(page).locator("[data-dust-layer] canvas");
+  await expect(castle).toBeVisible({ timeout: 15000 });
+  await expect(dust).toBeVisible({ timeout: 15000 });
+  // WebGL 默认为合成后清空缓冲。在绘制提交的同一帧读回，不能只验 canvas 标签。
+  const painted = () =>
+    castle.evaluate(
+      (node) =>
+        new Promise<number>((resolve) => {
+          const observer = new MutationObserver(() => {
+            observer.disconnect();
+            const ctx = document.createElement("canvas").getContext("2d")!;
+            ctx.drawImage(node as HTMLCanvasElement, 0, 0, 96, 96);
+            const pixels = ctx.getImageData(0, 0, 96, 96).data;
+            let count = 0;
+            for (let i = 3; i < pixels.length; i += 4) if (pixels[i]) count++;
+            resolve(count);
+          });
+          observer.observe(node, { attributes: true, attributeFilter: ["data-frame"] });
+          setTimeout(() => {
+            observer.disconnect();
+            resolve(0);
+          }, 3000);
+        }),
+    );
+  expect(await painted()).toBeGreaterThan(300);
+  const frames = () =>
+    field(page)
+      .locator("canvas")
+      .evaluateAll((nodes) => nodes.map((n) => Number(n.getAttribute("data-frame"))));
+  const start = await frames();
+  expect(start).toHaveLength(2);
+  expect(diagnostics).toEqual([]);
+  for (const mode of ["reading", "performance"]) {
+    if (mode === "performance") await enterPerformance(page);
+    await page.getByRole("button", { name: "暂停动态", exact: true }).click();
+    await expect(page.getByRole("button", { name: "继续动态", exact: true })).toBeVisible();
+    const paused = await frames();
+    await page.waitForTimeout(350);
+    expect(await frames()).toEqual(paused);
+    await page.getByRole("button", { name: "继续动态", exact: true }).click();
+    await expect.poll(async () => (await frames()).every((n, i) => n > paused[i]!)).toBe(true);
+  }
+  await castle.evaluate((node) =>
+    (node as HTMLCanvasElement)
+      .getContext("webgl2")!
+      .getExtension("WEBGL_lose_context")!
+      .loseContext(),
+  );
+  await expect(castle).toHaveCount(0);
+  await expect(field(page).locator("[data-castle-fallback]")).toBeVisible();
+  await expect(dust).toBeVisible();
+  await openArticle(page);
+});
+
 test("CSS3D 演出真正运行，暂停冻结变换，继续恢复", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
@@ -84,7 +146,7 @@ test("CSS3D 演出真正运行，暂停冻结变换，继续恢复", async ({ pa
   await openArticle(page);
 });
 
-test("减少动态初始静态，运行期切换也立即停动且不下载旧引擎", async ({ page }) => {
+test("减少动态初始静态不下载绘制引擎，运行期切换立即释放画布", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const engines = legacyEngineRequests(page);
   await page.goto("/");
@@ -93,16 +155,22 @@ test("减少动态初始静态，运行期切换也立即停动且不下载旧�
   await expectStopped(page);
   await expect(page.getByRole("button", { name: "暂停动态", exact: true })).toBeDisabled();
   await expect(field(page).locator("canvas")).toHaveCount(0);
+  expect(engines).toEqual([]);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await expectMoving(page);
+  await expect(field(page).locator("[data-dust-layer] canvas")).toBeVisible();
+  const context = await field(page)
+    .locator("[data-castle-layer] canvas")
+    .evaluateHandle((canvas) => (canvas as HTMLCanvasElement).getContext("webgl2")!);
   await page.mouse.move(700, 300);
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(() => context.evaluate((gl) => gl.isContextLost())).toBe(true);
   await expectStopped(page);
   await expect(motion(page)).toHaveCSS("animation-name", "none");
   await expect(field(page).locator(".scene-camera")).toHaveCSS("transform", "none");
   await expect(field(page).locator(".scene-plane-far")).toHaveCSS("transition-duration", "0s");
+  await expect(field(page).locator("canvas")).toHaveCount(0);
   await openArticle(page);
-  expect(engines).toEqual([]);
 });
 
 test("gate-off 且无 GPU 时 CSS3D 仍可演出，正文入口不受影响", async ({ page }) => {
@@ -117,7 +185,9 @@ test("gate-off 且无 GPU 时 CSS3D 仍可演出，正文入口不受影响", as
   await page.goto("/");
   await expect(page.locator(".webgpu-gate")).toHaveCount(0);
   await enterPerformance(page);
-  await expect(field(page).locator("canvas")).toHaveCount(0);
+  await expect(field(page).locator("[data-dust-layer] canvas")).toBeVisible();
+  await expect(field(page).locator("[data-castle-layer] canvas")).toHaveCount(0);
+  await expect(field(page).locator("[data-castle-fallback]")).toBeVisible();
   await openArticle(page);
 });
 
@@ -322,6 +392,11 @@ for (const width of [320, 390, 1440]) {
     await page.goto("/");
     await enterPerformance(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    if (width <= 390) {
+      const back = await page.getByRole("button", { name: "返回阅读", exact: true }).boundingBox();
+      const castle = await field(page).locator("[data-castle-layer]").boundingBox();
+      expect(castle!.y).toBeGreaterThanOrEqual(back!.y + back!.height);
+    }
     const pause = page.getByRole("button", { name: "暂停动态", exact: true });
     await pause.focus();
     await page.keyboard.press("Enter");

@@ -7,8 +7,9 @@
  * 首屏（SSR + hydration）不播入场动画：motion 会把 initial 写进服务端 HTML，
  * 内容要等 JS 下载执行完才淡入，网络慢时首屏会空白好几秒。之后站内导航挂载的元素照常播放。
  */
-import { motion, useReducedMotion, type Variants } from "motion/react";
+import { motion, type Variants } from "motion/react";
 import { type ReactNode, useEffect, useState } from "react";
+import { useMotionPreference as useReducedMotion } from "@/lib/motion-preference";
 
 let hydrated = false;
 
@@ -105,8 +106,8 @@ export function StaggerItem({
  */
 export function PageTransition({
   children,
-  y = 8,
-  duration = 0.3,
+  y = 16,
+  duration = 0.42,
 }: {
   children?: ReactNode;
   y?: number;
@@ -116,9 +117,9 @@ export function PageTransition({
   const skip = useSkipInitial();
   return (
     <motion.div
-      initial={skip ? false : { opacity: 0, y: reduce ? 0 : y }}
+      initial={skip || reduce ? false : { opacity: 0.55, y }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration, ease: EASE }}
+      transition={{ duration: reduce ? 0 : duration, ease: EASE }}
     >
       {children}
     </motion.div>

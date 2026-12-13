@@ -80,7 +80,7 @@ test("演出由键盘开启，视点跟随指针，暂停和返回阅读真正�
   const motion = page.locator(".scene-field-motion");
   const camera = page.locator(".scene-camera");
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
-  await expect(controls.getByRole("button", { name: "暂停动态", exact: true })).toBeDisabled();
+  await expect(controls.getByRole("button", { name: "暂停动态", exact: true })).toBeEnabled();
   await page.mouse.move(400, 300);
   await expect.poll(() => cameraOffset(camera)).toBe(0);
   await expect.poll(() => motionChanges(motion)).toBe(false);

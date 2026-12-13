@@ -12,9 +12,10 @@
  */
 
 import { ChevronLeft, ChevronRight, Download, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useMotionPreference } from "@/lib/motion-preference";
 import { thumbProps } from "@/lib/thumb";
 
 /** 大图用 WebP 缩放版（最大 2560，比手机原图小一个数量级）；下载按钮仍给原图 */
@@ -27,6 +28,16 @@ export interface LightboxPhoto {
   thumbUrl: string | null;
   description: string | null;
 }
+
+export interface PhotoPreview {
+  src: string;
+  ratio: number;
+}
+
+export const photoLayout = (id: string) => ({
+  layoutId: `gallery-photo-${id}`,
+  transition: { layout: { duration: 0.38, ease: [0.22, 1, 0.36, 1] as const } },
+});
 
 interface View {
   scale: number;
@@ -50,6 +61,7 @@ const btnCls =
 export function PhotoLightbox({
   items,
   index,
+  preview,
   onIndexChange,
   onClose,
   hasMore,
@@ -58,6 +70,8 @@ export function PhotoLightbox({
   items: LightboxPhoto[];
   /** null = 关闭 */
   index: number | null;
+  /** 仅打开时使用，灯箱内切图仍走方向过渡。 */
+  preview?: PhotoPreview;
   onIndexChange: (i: number) => void;
   onClose: () => void;
   /** 列表尾部之后还有未加载的分页 */
@@ -66,7 +80,7 @@ export function PhotoLightbox({
 }) {
   const photo = index != null && index >= 0 ? items[index] : undefined;
   const open = photo !== undefined;
-  const reduce = useReducedMotion();
+  const reduce = useMotionPreference();
   const direction = useRef(1);
 
   const [view, setView] = useState<View>(RESET_VIEW);
@@ -296,6 +310,8 @@ export function PhotoLightbox({
       {open && photo && (
         <motion.div
           key="lightbox"
+          layoutRoot
+          data-framer-portal-id="photo-lightbox"
           role="dialog"
           aria-modal="true"
           aria-label={photo.title || "照片预览"}
@@ -303,7 +319,7 @@ export function PhotoLightbox({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.18 }}
+          transition={{ duration: reduce ? 0 : 0.18 }}
         >
           {/* 舞台：手势层。键盘交互由全局 keydown 承担 */}
           {/* biome-ignore lint/a11y/noStaticElementInteractions: 手势舞台 */}
@@ -318,20 +334,23 @@ export function PhotoLightbox({
             onPointerCancel={onPointerUp}
             onClick={onStageClick}
           >
-            {!loaded && (
-              <div className="absolute size-8 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+            {!loaded && !preview && (
+              <div className="absolute size-8 motion-safe:animate-spin rounded-full border-2 border-white/30 border-t-white" />
             )}
             {/* Motion 只控制切图外层；手势缩放仍由内层单独持有 transform。 */}
             <motion.div
               key={photo.id}
               data-photo-transition
-              initial={{
-                opacity: reduce ? 1 : 0,
-                x: reduce ? 0 : direction.current * 24,
-                scale: reduce ? 1 : 0.98,
-              }}
-              animate={{ opacity: 1, x: 0, scale: 1 }}
-              transition={{ duration: reduce ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+              layoutDependency={photo.id}
+              {...(preview && !reduce
+                ? photoLayout(photo.id)
+                : {
+                    initial: reduce
+                      ? false
+                      : { opacity: 0, x: direction.current * 24, scale: 0.98 },
+                    animate: { opacity: 1, x: 0, scale: 1 },
+                    transition: { duration: reduce ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] as const },
+                  })}
             >
               <div
                 className={gesturing ? "" : "motion-safe:transition-transform duration-150"}
@@ -346,8 +365,16 @@ export function PhotoLightbox({
                   draggable={false}
                   onLoad={() => setLoaded(true)}
                   onClick={onImageClick}
-                  className={`max-h-[88dvh] max-w-[92vw] select-none object-contain transition-opacity duration-200 ${
-                    loaded ? "opacity-100" : "opacity-0"
+                  // 大图解码前就确定投影终点，沿用浏览器已选中的缩略图，避免从空盒子起跳。
+                  style={
+                    preview && {
+                      width: `min(92vw, ${88 * preview.ratio}dvh)`,
+                      aspectRatio: preview.ratio,
+                      backgroundImage: loaded ? undefined : `url(${JSON.stringify(preview.src)})`,
+                    }
+                  }
+                  className={`max-h-[88dvh] max-w-[92vw] select-none bg-contain bg-center bg-no-repeat object-contain motion-safe:transition-opacity duration-200 ${
+                    loaded || preview ? "opacity-100" : "opacity-0"
                   } ${view.scale > 1 ? (gesturing ? "cursor-grabbing" : "cursor-grab") : "cursor-zoom-in"}`}
                 />
               </div>

@@ -1,5 +1,6 @@
 import { NAV_DOMAINS, siteConfig } from "@i/config";
 import { PageHeader } from "@i/ui";
+import { animate } from "animejs";
 import {
   BookOpen,
   ChevronDown,
@@ -14,6 +15,7 @@ import {
 import { LayoutGroup, motion } from "motion/react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
+import { useMotionPreference } from "@/lib/motion-preference";
 import { TitleFlourish } from "./title-flourish";
 import "./grouped-navigation.css";
 
@@ -58,6 +60,7 @@ const isCurrent = (pathname: string, path: string) =>
 export function SiteHeader() {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
+  const reduce = useMotionPreference();
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDialogElement>(null);
   const id = useId();
@@ -104,7 +107,8 @@ export function SiteHeader() {
         <Link className="public-brand" to="/" aria-label={`${siteConfig.title} 个人空间`}>
           {siteConfig.title}
         </Link>
-        <button
+        <motion.button
+          whileTap={reduce ? undefined : { scale: 0.94 }}
           className="public-menu-trigger"
           ref={trigger}
           type="button"
@@ -120,9 +124,12 @@ export function SiteHeader() {
           }}
         >
           栏目 <Menu size={17} aria-hidden="true" />
-        </button>
+        </motion.button>
       </header>
-      <dialog
+      <motion.dialog
+        initial={false}
+        animate={open && !reduce ? { x: [18, 0], opacity: [0.6, 1] } : { x: 0, opacity: 1 }}
+        transition={{ duration: open && !reduce ? 0.32 : 0, ease: [0.22, 1, 0.36, 1] }}
         className="public-menu-dialog"
         ref={panel}
         id={id}
@@ -139,7 +146,7 @@ export function SiteHeader() {
           </button>
         </div>
         <Navigation pathname={pathname} label="手机全部栏目" onNavigate={close} />
-      </dialog>
+      </motion.dialog>
       <noscript>
         <style>{".public-menu-trigger { display:none; }"}</style>
         <details className="public-nav-fallback" open>
@@ -160,9 +167,42 @@ function Navigation({
   label: string;
   onNavigate?: () => void;
 }) {
+  const nav = useRef<HTMLElement>(null);
+  const reduce = useMotionPreference();
+  useEffect(() => {
+    const root = nav.current;
+    if (!root || reduce) return;
+    // 每次只重描当前项，焦点和链接本身不移动。
+    let drawing: ReturnType<typeof animate> | undefined;
+    const draw = (event: Event) => {
+      const item =
+        event.target instanceof Element && event.target.closest("summary, .public-nav-home");
+      if (
+        !item ||
+        (event instanceof PointerEvent &&
+          event.relatedTarget instanceof Node &&
+          item.contains(event.relatedTarget))
+      )
+        return;
+      drawing?.revert();
+      drawing = animate(item.querySelectorAll(".public-nav-icon path"), {
+        strokeDasharray: 100,
+        strokeDashoffset: [98, 0],
+        duration: 540,
+        ease: "out(3)",
+      });
+    };
+    root.addEventListener("pointerover", draw);
+    root.addEventListener("focusin", draw);
+    return () => {
+      root.removeEventListener("pointerover", draw);
+      root.removeEventListener("focusin", draw);
+      drawing?.revert();
+    };
+  }, [reduce]);
   return (
     <LayoutGroup id={label}>
-      <motion.nav layoutScroll className="public-navigation" aria-label={label}>
+      <motion.nav ref={nav} layoutScroll className="public-navigation" aria-label={label}>
         <NavItem path="/" label="首页" pathname={pathname} onNavigate={onNavigate} home />
         {sections.map((section) => (
           <details className="public-nav-section" key={`${section.key}:${pathname}`} open>

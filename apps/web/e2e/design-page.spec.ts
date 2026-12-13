@@ -71,6 +71,7 @@ test.describe("设计系统预览页", () => {
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
+    await expect(page.getByTitle("召唤看板娘")).toHaveCSS("opacity", "1");
     await expect(page).toHaveScreenshot("design-desktop.png", SHOT);
   });
 
@@ -86,6 +87,7 @@ test.describe("设计系统预览页", () => {
   test("暗色：整页视觉基线", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark" });
     await page.goto("/design");
+    await expect(page.getByTitle("召唤看板娘")).toHaveCSS("opacity", "1");
     await expect(page).toHaveScreenshot("design-dark.png", SHOT);
   });
 });

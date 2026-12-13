@@ -8,9 +8,12 @@
  */
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { LoaderCircle } from "lucide-react";
+import { motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EmptyCard } from "@/components/public/collection";
-import { PhotoLightbox } from "@/components/public/photo-lightbox";
+import { MemoryCorridor } from "@/components/public/memory-corridor";
+import { PhotoLightbox, type PhotoPreview, photoLayout } from "@/components/public/photo-lightbox";
+import { useMotionPreference } from "@/lib/motion-preference";
 import { orpc } from "@/lib/orpc/client";
 import { thumbProps } from "@/lib/thumb";
 import type { RouterOutputs } from "@/server/router";
@@ -86,7 +89,8 @@ export function PhotoWaterfall({
   }, []);
 
   // 灯箱：当前打开的照片下标，null = 关闭
-  const [lightbox, setLightbox] = useState<number | null>(null);
+  const reduce = useMotionPreference();
+  const [lightbox, setLightbox] = useState<{ index: number; preview?: PhotoPreview } | null>(null);
 
   // 每张图的高宽比（naturalHeight / naturalWidth）
   const [ratios, setRatios] = useState<Record<string, number>>({});
@@ -162,6 +166,10 @@ export function PhotoWaterfall({
 
   return (
     <>
+      <MemoryCorridor
+        items={items}
+        loadMore={hasNextPage ? () => fetchNextPage({ cancelRefetch: false }) : undefined}
+      />
       <div
         ref={containerRef}
         className={layout ? "relative" : "columns-2 gap-3 sm:columns-3 md:columns-4 lg:columns-5"}
@@ -170,11 +178,13 @@ export function PhotoWaterfall({
         {items.map((it, i) => {
           const cell = layout?.cells[i];
           return (
-            <figure
+            <motion.figure
               key={it.id}
+              {...(!reduce && photoLayout(it.id))}
+              layoutDependency={lightbox?.index === i}
               className={`group m-0 overflow-hidden rounded-lg bg-soft ${
                 cell
-                  ? `absolute motion-safe:transition-[top,left,width,height] ${cell.loaded ? "" : "animate-pulse"}`
+                  ? `absolute motion-safe:transition-[top,left,width,height] ${cell.loaded ? "" : "motion-safe:animate-pulse"}`
                   : "relative mb-3 break-inside-avoid"
               }`}
               style={
@@ -187,7 +197,14 @@ export function PhotoWaterfall({
                 type="button"
                 aria-label={`查看${it.title || "照片"}`}
                 className="block w-full cursor-zoom-in"
-                onClick={() => setLightbox(i)}
+                onClick={(event) => {
+                  const img = event.currentTarget.querySelector("img");
+                  const preview =
+                    img?.naturalWidth && img.naturalHeight
+                      ? { src: img.currentSrc, ratio: img.naturalWidth / img.naturalHeight }
+                      : undefined;
+                  setLightbox({ index: i, preview });
+                }}
               >
                 <img
                   {...thumbProps(srcOf(it), [320, 640, 960], CELL_SIZES)}
@@ -199,17 +216,17 @@ export function PhotoWaterfall({
                   }}
                   onLoad={(e) => recordFrom(srcOf(it), e.currentTarget)}
                   onError={(e) => recordFrom(srcOf(it), e.currentTarget)}
-                  className={`block w-full transition group-hover:scale-105 ${
+                  className={`block w-full motion-safe:transition motion-safe:group-hover:scale-105 motion-safe:group-active:scale-100 ${
                     cell && !cell.loaded ? "opacity-0" : "opacity-100"
                   }`}
                 />
               </button>
               {it.title && (
-                <figcaption className="absolute inset-x-0 bottom-0 translate-y-full bg-gradient-to-t from-black/60 to-transparent p-2 text-xs font-medium text-white transition group-hover:translate-y-0">
+                <figcaption className="absolute inset-x-0 bottom-0 translate-y-full bg-gradient-to-t from-black/60 to-transparent p-2 text-xs font-medium text-white motion-safe:transition group-hover:translate-y-0">
                   <span className="line-clamp-1">{it.title}</span>
                 </figcaption>
               )}
-            </figure>
+            </motion.figure>
           );
         })}
       </div>
@@ -224,8 +241,9 @@ export function PhotoWaterfall({
       )}
       <PhotoLightbox
         items={items}
-        index={lightbox}
-        onIndexChange={setLightbox}
+        index={lightbox?.index ?? null}
+        preview={lightbox?.preview}
+        onIndexChange={(index) => setLightbox({ index })}
         onClose={() => setLightbox(null)}
         hasMore={hasNextPage}
         onLoadMore={() => {

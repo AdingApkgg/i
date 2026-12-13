@@ -1,4 +1,5 @@
 import { siteConfig } from "@i/config";
+import { motion } from "motion/react";
 import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { formatDate } from "@/lib/format";
@@ -11,10 +12,14 @@ import {
   previewShort,
 } from "@/lib/home-content";
 import { createHomeRetry } from "@/lib/home-retry";
+import { useMotionPreference } from "@/lib/motion-preference";
 import { client } from "@/lib/orpc/client";
 import { thumbProps } from "@/lib/thumb";
 import "./reading-home.css";
 import { ScenePerformance } from "./scene-performance";
+
+const Action = motion.create(Link);
+const feedback = { whileHover: { y: -3 }, whileTap: { scale: 0.95 } };
 
 const readPosts = async (signal: AbortSignal) =>
   previewPosts(await client.blog.list(undefined, { signal }));
@@ -65,19 +70,26 @@ function useHomeSection<T>(
   };
 }
 
-/** SSR 首屏与浏览器重试共用真实内容；不挂载旧城体、光尘或演示快照。 */
+/** SSR 首屏与浏览器重试共用真实内容；远景只作装饰，不依赖图形引擎显示正文。 */
 export function ReadingHome({ content }: { content: HomeContent }) {
+  const actionFeedback = useMotionPreference() ? undefined : feedback;
   const posts = useHomeSection(content.posts, readPosts);
   const moments = useHomeSection(content.moments, readMoments);
   const projects = useHomeSection(content.projects, readProjects);
   const photos = useHomeSection(content.photos, readPhotos);
   return (
     <div className="reading-home" id="top">
-      <div className="reading-stage">
+      <div className="reading-stage" data-home-hero>
         <ScenePerformance />
         <div className="reading-identity">
-          <p className="reading-handle">{siteConfig.handle}</p>
-          <h1>{siteConfig.title}</h1>
+          <p className="reading-handle">
+            <span aria-hidden="true" className="reading-hairline" />
+            {siteConfig.handle}
+          </p>
+          <h1>
+            {siteConfig.title}
+            <span className="reading-gem" aria-hidden="true" />
+          </h1>
           <p className="reading-intro">
             {siteConfig.intro.map((part) => (
               <span key={part}>{part}</span>
@@ -89,10 +101,16 @@ export function ReadingHome({ content }: { content: HomeContent }) {
             ))}
           </p>
           <div className="reading-actions">
-            <Link className="reading-action-primary" to={posts.visible ? "#journal" : "/blog"}>
+            <Action
+              {...actionFeedback}
+              className="reading-action-primary"
+              to={posts.visible ? "#journal" : "/blog"}
+            >
               读文章
-            </Link>
-            <Link to={projects.visible ? "#projects" : "/projects"}>看作品</Link>
+            </Action>
+            <Action {...actionFeedback} to={projects.visible ? "#projects" : "/projects"}>
+              看作品
+            </Action>
           </div>
         </div>
         <figure className="reading-portrait">
@@ -158,13 +176,18 @@ export function ReadingHome({ content }: { content: HomeContent }) {
             control={projects}
           >
             {projects.state.items.map((project) => (
-              <article key={project.id} data-project-preview className="reading-project">
+              <motion.article
+                whileHover={actionFeedback?.whileHover}
+                key={project.id}
+                data-project-preview
+                className="reading-project"
+              >
                 <h3>
                   <Link to="/projects">{project.name}</Link>
                 </h3>
                 {project.description && <p>{project.description}</p>}
                 {project.tag && <span>{project.tag}</span>}
-              </article>
+              </motion.article>
             ))}
           </HomeSection>
         </div>
@@ -180,7 +203,7 @@ export function ReadingHome({ content }: { content: HomeContent }) {
       >
         <div className="sao-memory-film">
           {photos.state.items.map((photo) => (
-            <figure className="sao-memory" key={photo.id}>
+            <motion.figure {...actionFeedback} className="sao-memory" key={photo.id}>
               <Link
                 to="/gallery"
                 className="block h-full"
@@ -197,7 +220,7 @@ export function ReadingHome({ content }: { content: HomeContent }) {
                 />
               </Link>
               {photo.title && <figcaption>{photo.title}</figcaption>}
-            </figure>
+            </motion.figure>
           ))}
         </div>
       </HomeSection>

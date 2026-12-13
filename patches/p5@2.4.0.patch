@@ -1,0 +1,31 @@
+diff --git a/dist/fes-Dwprq5RO.js b/dist/fes-Dwprq5RO.js
+--- a/dist/fes-Dwprq5RO.js
++++ b/dist/fes-Dwprq5RO.js
+@@ -77,26 +77,2 @@
+-const defaultLanguage = navigator.language;
+-const localStorageAvailable = storageAvailable("localStorage");
+-const localTranslation = localStorageAvailable ? window.localStorage.getItem(`${defaultLanguage}-${VERSION}`) : null;
+-let translationPromise = new Promise(async (resolve) => {
+-	if (localTranslation) {
+-		TL.addTranslations(defaultLanguage, JSON.parse(localTranslation));
+-		resolve();
+-	} else try {
+-		let translationResponse = await fetch(`./${defaultLanguage}.json`);
+-		if (!translationResponse.ok) throw new Error("Cannot reach local file");
+-		const translation = await translationResponse.json();
+-		TL.addTranslations(defaultLanguage, translation);
+-		if (localStorageAvailable) window.localStorage.setItem(`${defaultLanguage}-${VERSION}`, JSON.stringify(translation));
+-	} catch {
+-		try {
+-			let translationResponse = await fetch(`https://cdn.jsdelivr.net/npm/p5@${VERSION}/translations/${defaultLanguage}/extracted.json`);
+-			if (!translationResponse.ok) throw new Error("Cannot reach CDN file");
+-			const translation = await translationResponse.json();
+-			TL.addTranslations(defaultLanguage, translation);
+-			if (localStorageAvailable) window.localStorage.setItem(`${defaultLanguage}-${VERSION}`, JSON.stringify(translation));
+-		} catch {}
+-	} finally {
+-		resolve();
+-	}
+-});
++const translationPromise = Promise.resolve();
+ var FES = class FES {

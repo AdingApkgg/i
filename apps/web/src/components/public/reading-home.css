@@ -1,5 +1,5 @@
 /* 已确认的阅读版：人物与文章同屏；不依赖图形运行时或入场动画。
-   演出态只由用户开启，静态阅读态先成立。 */
+   持续呼吸与增强镜头只由用户开启，静态阅读态先成立。 */
 :root:has(.reading-home) .public-main-home {
   max-width: 1440px;
 }
@@ -48,8 +48,8 @@
   letter-spacing: 0.07em;
   color: var(--sao-gold);
 }
-.reading-handle::before {
-  content: "";
+.reading-hairline {
+  transform-origin: left;
   width: 36px;
   height: 1px;
   background: currentColor;
@@ -394,7 +394,7 @@
   font-size: 14px;
 }
 
-/* ---- 演出层：有限界面面片＋共同视点，不冒充城体实景。 ---- */
+/* ---- 演出层：CSS3D 底景与浮岛共用首屏视口。 ---- */
 .scene-controls {
   position: absolute;
   top: 10px;
@@ -475,6 +475,9 @@
   transition:
     transform 1000ms cubic-bezier(0.18, 0.72, 0.2, 1),
     opacity 1000ms ease;
+}
+.reading-stage[data-scene-static="false"] .scene-plane {
+  translate: 0 var(--scroll-shift, 0%);
 }
 .scene-plane-far {
   left: 28%;

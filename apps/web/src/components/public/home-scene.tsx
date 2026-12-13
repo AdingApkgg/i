@@ -82,7 +82,7 @@ export function HomeHero() {
       </div>
       <section data-home-hero className="sao-hero" aria-label="欢迎来到 Asuna 的世界">
         <div data-hero-ambient aria-hidden="true" className="sao-hero-ambient" />
-        <AincradScene />
+        <AincradScene running={false} performance={false} />
         <div className="sao-hero-copy">
           <div data-hero-line className="sao-eyebrow">
             <Shield size={14} strokeWidth={1.5} />

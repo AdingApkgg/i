@@ -57,11 +57,10 @@ export function Layout({ children }: { children: ReactNode }) {
 export default function App() {
   const data = useRouteLoaderData<typeof loader>("root");
   return (
-    <>
-      <WebGpuGate enabled={data?.webgpuGate ?? true} />
+    <WebGpuGate enabled={data?.webgpuGate ?? true}>
       <NavProgress />
       <Outlet />
-    </>
+    </WebGpuGate>
   );
 }
 

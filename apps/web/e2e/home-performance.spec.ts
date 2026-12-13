@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
-// 演出模式是主动开启的第二态：阅读态先成立，动态只在演出态、可见、非静态偏好下运行。
+// 阅读态有开场和滚动景深；持续呼吸只在演出态、可见、非静态偏好下运行。
 
 const field = (page: Page) => page.locator(".scene-field");
 const stage = (page: Page) => page.locator(".reading-stage");
@@ -23,7 +23,7 @@ const enterPerformance = async (page: Page) => {
   await expect.poll(async () => (await motionOf(page)).running).toBeGreaterThan(0);
 };
 
-test("阅读态没有动态，开启演出后才动；暂停、继续与 Escape 回到阅读", async ({ page }) => {
+test("阅读态无持续呼吸，开启演出后才运行；暂停、继续与 Escape 回到阅读", async ({ page }) => {
   await page.goto("/");
   await expect(toggle(page)).toBeVisible();
   await expect(toggle(page)).toHaveAttribute("aria-pressed", "false");

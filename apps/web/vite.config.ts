@@ -15,8 +15,12 @@ export default defineConfig({
   ],
   // recharts 及 d3 依赖走 ESM 且要按需 tree-shake：SSR 阶段一并打进服务端产物，
   // 免得镜像 node_modules 少了新依赖就启动失败
-  ssr: { noExternal: [/^recharts/, /^@i\/live2d/] },
-  // 沿用 p5 官方生产构建开关，移除诊断翻译的 npm CDN 初始化，保留模块化入口。
+  ssr: {
+    noExternal: [/^recharts/, /^@i\/live2d/],
+    // Hono 5 拆走了非 Node 适配器。开发时不要预解析服务端插件里不会走到的动态导入。
+    external: ["hono/cloudflare-workers", "hono/bun", "hono/deno"],
+  },
+  // p5 生产开关只关闭错误检查；2.4.0 模块顶层的翻译请求由 patches/ 单独移除。
   define: { IS_MINIFIED: "true" },
   resolve: {
     alias: {

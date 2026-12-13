@@ -1,0 +1,51 @@
+.memory-corridor {
+  --corridor-paper: var(--palette-frost-50);
+  --corridor-glass: var(--palette-frost-400);
+  --corridor-light: var(--palette-citrine-300);
+  margin: auto;
+  padding: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: none;
+  color: var(--corridor-paper);
+  background:
+    radial-gradient(ellipse at 50% 46%, var(--palette-frost-700), transparent 68%),
+    var(--palette-frost-950);
+}
+
+.memory-corridor[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+}
+
+.memory-corridor canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.memory-corridor button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  color: inherit;
+}
+
+.memory-corridor button:disabled {
+  opacity: 0.35;
+}
+
+.memory-corridor button:focus-visible {
+  outline: 2px solid var(--corridor-light);
+  outline-offset: 2px;
+}
+
+.memory-corridor button:enabled:hover {
+  background: var(--palette-frost-700);
+}

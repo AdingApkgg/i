@@ -1,84 +1,48 @@
-# 动效分工
+# 个人空间的动效分工
 
-Motion、GSAP、Anime.js 同时使用，各自控制不同的元素层级；不以替换现有动画库为目标。
+首页默认是阅读态。标题、人物、金线和绯红菱形在水合后依次入场，往下滚动时面片产生景深，章节线条和有照片的胶片进入视口时展开。不必点「演出模式」才能看到动画。演出模式才会开启面片呼吸、加强视点偏移并提高远景帧率。两档都能暂停。
 
-## 视觉方向
+## GSAP：首页时间轴和滚动
 
-前台改为亚丝娜的月白、绯红、香槟金主题，深色模式使用冷调夜色；后台保留原主题。
-首页以人物首屏为主要视觉中心，以 SAO 切角菜单组织博客、音乐、舞萌、视觉小说、东方、相册；原有全部栏目入口仍然保留。
-内容区采用收藏、照片编排、文章与碎念，全部使用实际数据；详见 [设计说明](asuna-design.md)。
+- `apps/web/src/components/public/scene-performance.tsx` 判断运行条件，按需加载 `reading-motion.ts`。动态分包不可用时保留静态页面；不锁滚动、不固定页面，不改变历史滚动位置。进入页面时已滚过首屏则跳过开场。
+- `reading-motion.ts` 用时间轴编排署名、静帧人物、简介和行动入口。正文从可见状态开始，完成后释放行内透明度和变换。ScrollTrigger 改变浮岛外层的位移和缩放，以及三层 CSS3D 面片的 `--scroll-shift`，通过独立的 `translate` 与面片构图、视点和呼吸叠加。
+- 章节分隔线和相片各自触发一次。GSAP 控制胶片里的图片，Motion 控制外层 `figure`，避免争抢同一个 `transform`。
+- 减少动态、省流量、强制色彩或缺少 CSS3D 时保持静态。暂停、切到后台或离开首页会释放 GSAP 上下文与 Anime.js 作用域。持续演出离开首屏也会停下，但滚到正文仍能触发章节动画。
 
-## Motion：状态与交互
+## Anime.js：线条和图形
 
-- `components/public/site-header.tsx`：分组导航的活动栏目使用共享高亮；桌面链接、手机底栏、面板链接分别使用 `active-desktop` / `active-bar` / `active-panel`，防止隐藏布局与可见布局争抢同一高亮。`LayoutGroup` 隔离命名，固定导航使用 `layoutRoot`，可滚动导航使用 `layoutScroll`，避免滚动后高亮坐标偏移。
-- `components/public/photo-lightbox.tsx`：上一张/下一张带方向的位移、轻缩放和淡入。切图外层由 Motion 控制，缩放/平移手势继续控制内层，避免两个实现竞争同一个 `transform`。
-- 保留已有的页面过渡、卡片入场、音乐播放器展开/收起、歌单与歌词动画，不改媒体播放状态。
-- `routes/site/shell.tsx` 使用 `MotionConfig reducedMotion="user"`，统一关闭减少动态效果模式下的变换与布局动画。
+- `reading-motion.ts` 绘制署名金线、转入绯红菱形；`site-header.tsx` 在指针进入或键盘聚焦时重描当前分组图标。切换目标先复原上一个图标，不移动焦点。
+- `title-flourish.tsx` 绘制公共栏目的细剑刻线，`apps/web/src/routes/site/journal-motion.tsx` 绘制博文年轴金线并点亮年份节点。SVG 在服务端已经完整，装饰图形不参与辅助技术朗读。
 
-## GSAP：首页演出与滚动编排
+## Motion：导航、博文与媒体
 
-`components/public/home-scene.tsx`：
+- `components/motion.tsx` 的 `PageTransition` 按路径切换；首屏跳过隐藏初态。`site-header.tsx` 用独立的 `LayoutGroup` 隔离桌面和手机导航的共享高亮。手机菜单保留原生 `dialog` 的焦点、Escape 和无脚本后备入口。
+- 首页行动入口、作品和相册提供悬停或按压反馈。博文按年分组，前 24 篇共用一个入场预算，筛选时保留相同文章的位置过渡；其余文章直接输出 HTML，避免长列表逐条注册手势和布局测量。
+- `photo-waterfall.tsx` 和 `photo-lightbox.tsx` 以照片 ID 共享布局。大图解码前沿用缩略图和原比例；切图方向过渡在外层，缩放和拖动在内层。`player/music-player.tsx` 让唱片和展开封面共享位置，不重建音频节点。
+- `routes/site/shell.tsx` 保留 `MotionConfig reducedMotion="user"`；需要实时撤销的交互通过 `lib/motion-preference.ts` 订阅系统偏好。共享按钮和导出菜单直接使用 `motion-safe` CSS 和 Base UI 的进入、退出状态，不让额外的动画组件接管焦点或下载事件。
 
-- 标题、身份信息、人物静帧和行动入口按时间轴编排。
-- 首屏斜切背景随滚动产生轻微视差；各内容章节的线条随进入视口的进度展开。
-- 只控制自己的包装层、背景、章节线条，不接管 Motion 卡片或 Anime.js 的 SVG / 节点内层。
-- `useGSAP()` + 局部 `gsap.matchMedia()` 管理上下文；退出首页时清理自己的时间轴、ScrollTrigger 和媒体监听。
-- 不拦截原生滚动、不强制平滑滚动、不固定内容屏幕。
+## Three.js 和 p5.js：按需绘制
 
-## Anime.js：SVG 和图形交互
-
-- `components/public/interest-map.tsx`：切角菜单 SVG 边框绘制和图标交错响应，悬停或键盘聚焦会重播对应项。六个菜单项各自复用一条时间线，不在每次交互时新建实例。
-- `components/public/title-flourish.tsx`：各栏目的细剑式标题刻线绘制。
-- 使用 `createScope()` 限定选择器，组件卸载时 `revert()`；媒体查询改变时重新应用减少动态效果偏好。
-- 地图节点是真实的 React Router 链接，不把导航绑死在动画回调里。
-
-## Three.js / p5.js：首屏的独立图形层
-
-- `components/public/aincrad-scene.tsx` 保留服务端 SVG，客户端按动态偏好独立加载两套引擎；不导入后台、内容页或播放器。
-- `aincrad-renderer.ts` 使用 Three.js 的 WebGPU / WebGL 2 后端绘制程序化浮空城；只有软件 WebGPU adapter 或设备不可用时直接用 WebGL，没有可用 GPU 时沿用静态 SVG。只修改自己场景内部的物件，不接管 GSAP 的人物包装层。
-- `aincrad-dust.ts` 使用 p5.js 实例模式和 Canvas 2D 绘制光尘；不污染全局绘图方法，不增加第二个 GPU 上下文。Vite 沿用 p5 的 `IS_MINIFIED` 生产开关，裁剪诊断翻译的远端 npm CDN 初始化，保留模块化入口；原生浏览器警告和页面异常仍由测试检查。
-- 绘制上限为 30fps，限制像素比与粒子数量。用户可暂停和继续；离屏、后台标签页停止绘制；减少动态效果或省流量模式保留静态远景。
-- 模块卸载或偏好切换时释放自己的画布、几何、材质、渲染器、p5 实例、观察器与事件。无脚本、引擎下载失败或 GPU 不可用时，正文与导航仍可使用。
-
-## Live2D：仓内独立运行时与资产
-
-`packages/live2d`（`@i/live2d`）管理原有 Cubism 2 封装及所有必需的本地资源，无 npm 运行时依赖。模型目录、42 套 Asuna 换装及其余人物均由本站 `/live2d/` 提供；Vite 适配仅在开发/构建使用，模型不会塞进 JS bundle。React 工具栏与站点偏好仍由应用组件负责，不与 Three.js / p5.js 的场景或包装层争用控制权。
-
-资源初始版本、SHA-256 锁、上游两条失效动作引用的修正及 SDK/模型授权边界见 [包说明](../packages/live2d/README.md)。Core 是原有第三方 bundle，不应称为本站重写的底层 SDK。`e2e/live2d.spec.ts` 在拦截站外请求时验证真实拍照像素、换装、换人、隐藏与重新召唤；包内测试验证资源引用闭合、完整性以及开发/生产静态资源接入。
-
-## 首屏与无障碍
-
-服务端 HTML 输出可见正文、静态人物图片和完整 SVG，不依赖动画脚本来显示首屏或使用链接。
-保留现有 `useSkipInitial()`，不把入场隐藏状态写入首屏正文。
-GSAP / Anime.js 遇到 `prefers-reduced-motion: reduce` 时保留静态完整画面，运行中切换偏好也会清理旧效果。
-装饰 SVG 不进入辅助技术树；地图链接有名称、键盘焦点与点击区域。
-
-## 验证
-
-新增 `e2e/animation.spec.ts` 覆盖：
-
-- 手机/桌面导航高亮的真实几何位置。
-- 地图 SVG 绘制、键盘触发与客户端跳转。
-- 首页滚动章节线条、离开并返回首页。
-- 减少动态效果及运行中切换偏好。
-- JavaScript 禁用时的正文和链接。
-- 标题签名、灯箱切图/缩放/焦点归还。
-- 320 / 390 / 1024 / 1440px 首页布局。
-
-`e2e/asuna-home.spec.ts` 额外覆盖首屏行动、照片与文章内容、320 / 390 / 768 / 1024 / 1440 / 1920px 布局、窄屏插画与行动入口不重叠、深色切换与后台主题隔离。
-`lib/og.test.ts` 通过 PNG 真实像素验证分享卡片的月白背景与绯红边框。
-`e2e/grouped-navigation.spec.ts`、`e2e/navigation.spec.ts` 验证全部栏目、深链、键盘与焦点、前进后退、断点切换、正文避让、矮屏滚动和无 JavaScript 导航。
-`e2e/navigation-motion.spec.ts` 验证手机与桌面在普通/减少动态效果偏好下连续跨组跳转，高亮唯一且留在实际目标内；原播放器与客户端路由验证改为经分组入口操作，未移除播放持续性断言。
-
-`e2e/graphics-scene.spec.ts` 覆盖浮空城与光尘实际挂载、暂停与继续、离屏停绘、运行中减少动态效果、省流量、无 GPU / 软件 adapter / 设备不可用降级、引擎独立下载失败、上下文丢失事件、客户端往返和手机/桌面键盘操作。
-
-无头机的 `No available adapters.` 与精确匹配的原生 `GPU stall due to ReadPixels` 性能诊断单独保留为 Playwright 附件；其余警告、应用错误和所有未捕获异常仍使测试失败。真实硬件 WebGPU 仍需在支持设备上验收，不能仅凭软件 adapter 的存在或画布出现就算通过。
-
-使用仓库正常的 `bun run lint`、`bun run typecheck`、`bun run test`、`bun run build`，以及生产构建上的 Playwright 验证。
+- 首页可见、允许动态且通过准入才分别加载浮岛与光尘。关闭准入的测试栈直接使用 WebGL2，不请求 WebGPU 适配器。生产准入失败仍显示闸门，进站后设备或管线初始化失败才回退 WebGL2；上下文丢失回到 SVG 底图。光尘、CSS3D 和正文不依赖浮岛绘制成功。
+- `aincrad-renderer.ts` 程序生成层台、窗灯、塔楼与浮石；`aincrad-dust.ts` 响应指针和点击。阅读态目标 12 FPS，演出态 30 FPS，窄屏降低分辨率或粒子数。离屏和暂停时停止提交，减少动态时移除画布。
+- 相册详情页点击「记忆长廊」才加载三维展厅，保留当前与相邻照片。键盘方向键换图、Esc 返回；纹理不可用、减少动态或省流量时直接浏览图片。
+- `route-particles.tsx` 只在前台路径变化时短暂绘制，锚点、博文筛选不触发。展开播放器并播放通过 CORS 的音源才启用真实频谱，32 个频段与唱片光晕共用分析器；不可见时停止采样，不打断音乐。
 
 ## 加载边界
 
-GSAP / ScrollTrigger 和兴趣地图由首页路由使用；Anime.js 还承担全站栏目标题绘制。Three.js 与 p5.js 通过首页动态导入分包，服务端不执行浏览器绘图代码；减少动态效果和省流量模式不发起这两套引擎的加载。
-这不是零体积改动。是否启用三库已经是明确的产品选择；优化应针对实际导入和重复工作，而不是删掉其中某个库来回避需求。
+p5 2.4.0 的错误提示模块在导入时就会请求相对路径的语言包，失败后还会向外部 CDN 请求。生产开关 `IS_MINIFIED` 不会阻止这个副作用。用 Bun 的 `patches/p5@2.4.0.patch` 保留内置提示、去掉自动翻译请求。升级时先复测 `graphics-scene.spec.ts`；上游不再发请求后即可移除补丁。
 
-官方参考：[Motion](https://motion.dev/docs/react-layout-animations)、[GSAP React](https://gsap.com/resources/React/)、[Anime.js React](https://animejs.com/documentation/getting-started/using-with-react)。
+CSS3D 与看板娘独立运行；`packages/live2d` 提供 Cubism 2 封装及 `/live2d/` 本地资源，模型不进入 JS 包。资产、校验和许可见 [包说明](../packages/live2d/README.md)。无脚本时正文、链接、博文搜索和标签仍可用。
+
+## 验证
+
+执行 `bun run lint`、`bun run typecheck`、`bun run test`、`bun run build`，再使用 [固定浏览器环境](../README.md) 对生产构建跑 Playwright。重点看 `apps/web/e2e/` 下的用例：
+
+- `reading-motion.spec.ts`：采样桌面和手机入场的多个中间帧，滚动景深、菜单与图标响应实时偏好。
+- `journal-motion.spec.ts`：年轴、条目、搜索、减少动态与无脚本首屏。
+- `media-motion.spec.ts`：共享过渡的实际几何位置、音频连续性、缩放与焦点归还。
+- `particles.spec.ts`、`corridor.spec.ts`、`spectrum.spec.ts`：读取画布像素，核验聚散、切图纹理、音轨静音和资源释放。
+- `content-export.spec.ts`：两种动态偏好下真实菜单和文件下载。
+- `animation.spec.ts`、`navigation-motion.spec.ts`、`graphics-scene.spec.ts`、`home-performance.spec.ts`、`live2d.spec.ts`：跨页、离屏暂停、资源降级、布局和交互回归。WebGPU 准入单独运行，软件环境不能代替真实硬件验收。
+
+官方参考：[Motion](https://motion.dev/docs/react-layout-animations)、[GSAP](https://gsap.com/docs/v3/GSAP/gsap.context/)、[Anime.js](https://animejs.com/documentation/getting-started/using-with-react)。
