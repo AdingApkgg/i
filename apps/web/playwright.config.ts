@@ -37,7 +37,9 @@ export default defineConfig({
       name: "chromium",
       use: {
         ...devices["Desktop Chrome"],
-        // 没法下载浏览器的环境可指定本机 Chromium
+        // 固定完整 Chromium 的新 headless 模式；规范入口另固定 OS 与字体集合。
+        channel: "chromium",
+        // 临时调试可指定宿主 Chromium，但它不属于规范截图环境
         launchOptions: { executablePath: process.env.E2E_CHROMIUM_PATH || undefined },
       },
     },

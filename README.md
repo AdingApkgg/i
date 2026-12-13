@@ -68,24 +68,26 @@ cd apps/web && bun run test:watch     # 监听模式
 表结构由真实的迁移文件建出，唯一索引 / 外键 / 分页都是真 SQL；Redis、邮件、外部探测用 `vi.mock` 替身，
 oRPC 路由用 `call(procedure, input, { context })` 直接调用。
 
-浏览器端到端测试（`apps/web/e2e/`，Playwright + Chromium）有两种跑法：
+浏览器端到端测试（`apps/web/e2e/`，Playwright + Chromium）使用固定浏览器容器作为 CI 和截图的共同环境；宿主浏览器只用于临时调试。以下安装、构建和浏览器命令均在 Linux x86_64 构建机或 CI 执行，下载时保留机器配置好的代理。
 
 ```bash
-(cd apps/web && bunx playwright install chromium) # 首次；以下命令仍在仓库根目录执行
+# 仓库根目录执行；项目依赖由工作区提供，浏览器环境单独显式准备。
+bun install --frozen-lockfile
+node scripts/e2e-browser-image.mjs prepare
 
 # 1) 在隔离测试环境对着完整的生产栈（和 CI 一样），不要对线上项目执行
 export BETTER_AUTH_URL=http://localhost:8099 SITE_URL=http://localhost:8099
 docker compose -f compose.prod.yaml -f .github/ci/compose.e2e.yaml up -d --build
 timeout 180 bash -c 'until curl -sf -o /dev/null http://localhost:8099/robots.txt; do sleep 2; done'
 docker compose -f compose.prod.yaml -f .github/ci/compose.e2e.yaml run --rm migrate bash -lc 'bun run --filter @i/db db:seed'
-E2E_BASE_URL=http://localhost:8099 BANGUMI_FIXTURE_URL=http://127.0.0.1:3413 DATABASE_URL=postgres://i:i@localhost:5432/i bun run test:e2e
+CI=1 E2E_BASE_URL=http://localhost:8099 BANGUMI_FIXTURE_URL=http://127.0.0.1:3413 DATABASE_URL=postgres://i:i@localhost:5432/i bash scripts/e2e-browser.sh
 
 # 同一镜像开启准入，独立验证拦截、重试、小屏布局和检测通过后的放行
 E2E_WEBGPU_GATE=on docker compose -f compose.prod.yaml -f .github/ci/compose.e2e.yaml up -d --no-build --no-deps --force-recreate web
 timeout 180 bash -c 'until curl -sf -o /dev/null http://localhost:8099/robots.txt; do sleep 2; done'
-(cd apps/web && E2E_BASE_URL=http://localhost:8099 bunx playwright test --config=playwright.gate.config.ts)
+CI=1 E2E_BASE_URL=http://localhost:8099 PLAYWRIGHT_HTML_OUTPUT_DIR=playwright-gate-report bash scripts/e2e-browser.sh --config=playwright.gate.config.ts
 
-# 2) 对着本机的生产构建（需要迁移 + seed 过的 Postgres / Redis / SeaweedFS，环境变量同 .env）
+# 2) 临时宿主调试，不用于生成/验收视觉基线（需要迁移 + seed 过的测试数据服务）
 bun run db:migrate && bun run db:seed && bun run build
 BETTER_AUTH_URL=http://localhost:3123 SITE_URL=http://localhost:3123 WEBGPU_GATE=off bun run test:e2e
 ```
@@ -97,6 +99,22 @@ BETTER_AUTH_URL=http://localhost:3123 SITE_URL=http://localhost:3123 WEBGPU_GATE
 普通业务测试必须使用 `WEBGPU_GATE=off` 的服务（CI override 默认如此）；准入开启态只由
 `playwright.gate.config.ts` 运行，不创建管理员、不依赖 CI 的 GPU 型号，也不会因环境变量缺失而跳过。
 准入测试之后若要重跑业务测试，须用 `E2E_WEBGPU_GATE=off` 重新创建 web。生产 Compose 不受这个开关默认值影响。
+
+规范浏览器入口固定 `linux/amd64`、Playwright 版本、官方 Ubuntu 底座镜像摘要和 Noto 字体构建配方，并选择完整 Chromium 的新 headless 模式。
+它以宿主 UID/GID 写回报告，使用 host 网络访问原测试栈，不启动第二套应用；不挂载宿主字体、浏览器缓存或 Docker socket，也不继承 `E2E_CHROMIUM_PATH` / `FONTCONFIG_FILE`。
+浏览器驱动的 Node 与系统库由固定镜像提供，不改变应用镜像和 `.node-version`；示例设置 `CI=1` 以启用同 CI 的报告器及重试策略。
+底座版本须与项目及已安装的 `@playwright/test` 一致；升级时一起更新 `.github/ci/playwright-image.txt`，并重新验证。
+`.github/ci/browser/fonts.lock.json` 固定官方 Noto 来源 commit、文件大小和 SHA256；字体、OFL 版权文件及元数据均按锁校验后进入测试镜像，不把字体二进制加入仓库，也不复制 Windows 字体。
+`99-test-noto.conf` 只设测试镜像的无衬线回退，产品 CSS、字号、字重不变。Noto Sans SC 可变字体的旧式名称含 `Thin`，不代表只支持细体；原生字重覆盖 100–900。
+
+准备脚本按底座、Dockerfile、字体锁和回退规则计算配方摘要；运行入口校验配方/版本标签与平台后，只按实际不可变 image ID 启动。输入变化须重新 `prepare`，运行时不会静默下载或构建。
+字体缓存默认在 `~/.cache/i-e2e-fonts`（可用 `E2E_FONT_CACHE` 指定独立目录），命中也核对大小和 SHA256；缓存损坏会失败，不自动删除或偷偷换来源。下载与准备时保留机器配置的代理。
+此环境只用于测试，不会让网站访客自动使用 Noto，也不改变应用镜像的 Node 或生产字体部署。
+
+截图仍保持 `updateSnapshots: "none"`：基线缺失或不匹配必须失败。使用同一入口生成的候选图需单独确认，不能用宿主截图、重试、掩码或放宽阈值代替批准。
+需将临时产物写到仓库外时，先建好绝对目录并设置 `E2E_ARTIFACTS_DIR`，同时把 Playwright 的 `--output` 指向该目录；普通运行不用额外挂载。
+可选首页故障探测需同时提供 `SAO_HOME_STATE_URL` / `SAO_HOME_FAULT_FILE`；主动截图另设置 `SAO_HOME_EVIDENCE_DIR`。
+故障文件和证据目录放在仓库或显式挂载的产物目录内，保证注入进程与浏览器测试读写同一批文件。
 
 CI（`.github/workflows/ci.yml`）每次推送并行跑两个任务：
 lint → 迁移文件检查 → typecheck → test → build；以及 e2e（用 `compose.prod.yaml` 构建并启动完整的生产栈，

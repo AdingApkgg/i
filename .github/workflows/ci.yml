@@ -95,7 +95,7 @@ jobs:
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
           restore-keys: bun-${{ runner.os }}-
 
-      # 本机只需要 Playwright 和 pg（global setup）；应用本身跑在容器里
+      # 安装工作区依赖供构建和浏览器容器复用；应用仍跑在原生产镜像内。
       - name: Install
         run: bun install --frozen-lockfile
 
@@ -121,23 +121,13 @@ jobs:
       - name: Seed
         run: $COMPOSE run --rm migrate bash -lc 'bun run --filter @i/db db:seed'
 
-      - name: Playwright version
-        id: pw
-        working-directory: apps/web
-        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
-
-      - name: Install Chromium
-        working-directory: apps/web
-        run: bunx playwright install --with-deps chromium
+      # 固定底座摘要、Noto来源/文件SHA和字体规则；本地采图与CI使用同一构建配方。
+      - name: Prepare Noto browser image
+        run: node scripts/e2e-browser-image.mjs prepare
 
       # DATABASE_URL 只在这一步设：放到任务级会被 compose.prod.yaml 的 ${DATABASE_URL:-…} 插值进容器
       - name: E2E (业务回归，闸门关闭)
-        run: bun run test:e2e
+        run: bash scripts/e2e-browser.sh
         env:
           E2E_BASE_URL: http://localhost:8099
           BANGUMI_FIXTURE_URL: http://127.0.0.1:3413
@@ -151,8 +141,7 @@ jobs:
         run: |
           $COMPOSE up -d --no-build --no-deps --force-recreate web
           timeout 180 bash -c 'until curl -sf -o /dev/null http://localhost:8099/robots.txt; do sleep 2; done'
-          cd apps/web
-          bunx playwright test --config=playwright.gate.config.ts --output=e2e/.gate-results
+          bash scripts/e2e-browser.sh --config=playwright.gate.config.ts --output=e2e/.gate-results
         env:
           E2E_WEBGPU_GATE: "on"
           E2E_BASE_URL: http://localhost:8099
