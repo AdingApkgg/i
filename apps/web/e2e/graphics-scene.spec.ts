@@ -22,7 +22,10 @@ const expectStopped = async (page: Page) => {
     .poll(() =>
       field(page).evaluate(
         (element) =>
-          element.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length,
+          // 暂停请求生效前 playState 已是 paused，等最后一帧提交后再取变换值。
+          element
+            .getAnimations({ subtree: true })
+            .filter((a) => a.pending || a.playState === "running").length,
       ),
     )
     .toBe(0);
