@@ -67,6 +67,51 @@ test("首页读取当前公开文章、说说与作品，不把随机相册或�
   await expect(page).toHaveURL("/projects");
 });
 
+test("小屏字标、简介与人物各自留白", async ({ page }) => {
+  await page.goto("/");
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    const [title, intro, description, actions, portrait] = await Promise.all(
+      [
+        ".reading-identity h1",
+        ".reading-intro",
+        ".reading-description",
+        ".reading-actions",
+        ".reading-portrait",
+      ].map((selector) =>
+        page.locator(selector).evaluate((el) => el.getBoundingClientRect().toJSON()),
+      ),
+    );
+    const descriptionFits = await page
+      .locator(".reading-description")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth);
+    expect(descriptionFits).toBe(true);
+    expect(title.bottom).toBeLessThanOrEqual(portrait.top);
+    expect(intro.right).toBeLessThanOrEqual(portrait.left);
+    expect(intro.bottom).toBeLessThanOrEqual(description.top);
+    expect(description.bottom).toBeLessThanOrEqual(actions.top);
+  }
+});
+
+test("短桌面窗口不拆开字标，演出控制不遮住署名", async ({ page }) => {
+  await page.goto("/");
+  const controls = page.getByRole("group", { name: "首页演出控制" });
+  await expect(controls).toBeVisible();
+  for (const width of [1200, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 720 });
+    const handle = await page.locator(".reading-handle").boundingBox();
+    const box = await controls.boundingBox();
+    expect(box!.y + box!.height).toBeLessThan(handle!.y);
+    const lines = await page
+      .locator(".reading-identity h1")
+      .evaluate((el) => el.clientHeight / Number.parseFloat(getComputedStyle(el).lineHeight));
+    expect(lines).toBeCloseTo(1, 1);
+  }
+});
+
 for (const width of [320, 390, 768, 799, 800, 1024, 1440, 1920]) {
   test(`阅读首页在 ${width}px 不溢出，文章和入口可直接操作`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });

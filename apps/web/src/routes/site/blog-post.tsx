@@ -1,14 +1,15 @@
 import { data, Link } from "react-router";
 import { ArticleBody } from "@/components/content/article-body";
 import { Toc } from "@/components/content/toc";
-import { Badge } from "@/components/public/collection";
 import { Comments } from "@/components/public/comments";
 import { loadArticleBody } from "@/lib/content/load.server";
 import { notFoundTo } from "@/lib/degrade.server";
 import { formatDate } from "@/lib/format";
+import { journalPath, LANG_LABEL } from "@/lib/journal";
 import { serverApi } from "@/lib/orpc/api.server";
 import { seo } from "@/lib/seo";
 import type { Route } from "./+types/blog-post";
+import "./journal.css";
 
 const prose =
   "prose-content mt-6 space-y-4 text-body leading-relaxed [&_a]:text-primary [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-primary [&_blockquote]:pl-4 [&_blockquote]:text-muted-foreground [&_code]:rounded [&_code]:bg-soft [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-code [&_h2]:mt-6 [&_h2]:text-xl [&_h2]:font-bold [&_h3]:mt-5 [&_h3]:text-lg [&_h3]:font-semibold [&_img]:rounded-lg [&_li]:my-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:bg-soft [&_pre]:p-4 [&_ul]:list-disc [&_ul]:pl-5";
@@ -16,8 +17,6 @@ const prose =
 function fmt(d: Date | string) {
   return formatDate(d, { dateStyle: "long" });
 }
-
-const LANG_LABEL: Record<string, string> = { zh: "中文", ja: "日本語", en: "English" };
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const api = serverApi(request);
@@ -63,22 +62,28 @@ export default function PostPage({ loaderData }: Route.ComponentProps) {
   const { post, body, versions } = loaderData;
   return (
     <article lang={post.lang} className="relative mx-auto max-w-2xl">
-      <h1 className="text-3xl font-bold tracking-wide">{post.title}</h1>
+      <Link to={journalPath(post.lang)} className="journal-back">
+        ← 全部博文
+      </Link>
+      <h1 className="text-3xl font-bold tracking-wide wrap-anywhere">{post.title}</h1>
       <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         <span>{fmt(post.publishedAt ?? post.createdAt)}</span>
-        {(post.tags ?? []).map((t) => (
-          <Badge key={t}>{t}</Badge>
-        ))}
+        <div className="journal-tags">
+          {post.tags?.map((t) => (
+            <Link key={t} to={journalPath(post.lang, t)}>
+              {t}
+            </Link>
+          ))}
+        </div>
       </div>
       {versions.length > 1 && (
-        <nav aria-label="语言" className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+        <nav aria-label="语言" className="journal-languages mt-3">
           {versions.map((v) => (
             <Link
               key={v.lang}
               to={`/blog/${v.slug}`}
               prefetch="intent"
               aria-current={v.slug === post.slug ? "page" : undefined}
-              className="rounded-full border border-border px-2.5 py-1 hover:border-primary hover:text-primary aria-[current=page]:border-primary aria-[current=page]:text-primary"
             >
               {LANG_LABEL[v.lang] ?? v.lang}
             </Link>

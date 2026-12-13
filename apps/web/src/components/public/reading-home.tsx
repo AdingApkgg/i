@@ -6,11 +6,13 @@ import {
   type HomeContent,
   type HomeResult,
   type HomeState,
+  previewPhotos,
   previewPosts,
   previewShort,
 } from "@/lib/home-content";
 import { createHomeRetry } from "@/lib/home-retry";
 import { client } from "@/lib/orpc/client";
+import { thumbProps } from "@/lib/thumb";
 import "./reading-home.css";
 import { ScenePerformance } from "./scene-performance";
 
@@ -20,6 +22,8 @@ const readMoments = async (signal: AbortSignal) =>
   previewShort(await client.moments.list(undefined, { signal }));
 const readProjects = async (signal: AbortSignal) =>
   previewShort(await client.project.list(undefined, { signal }));
+const readPhotos = async (signal: AbortSignal) =>
+  previewPhotos((await client.gallery.page({ limit: 12 }, { signal })).items);
 const displayDate = (value: Date | string) =>
   formatDate(value, { year: "numeric", month: "2-digit", day: "2-digit" });
 
@@ -66,9 +70,7 @@ export function ReadingHome({ content }: { content: HomeContent }) {
   const posts = useHomeSection(content.posts, readPosts);
   const moments = useHomeSection(content.moments, readMoments);
   const projects = useHomeSection(content.projects, readProjects);
-  const [intro, ...description] = siteConfig.tagline.split(" · ");
-  const descriptionText = description.join(" · ");
-  const lastWord = descriptionText.lastIndexOf(" ") + 1;
+  const photos = useHomeSection(content.photos, readPhotos);
   return (
     <div className="reading-home" id="top">
       <div className="reading-stage">
@@ -76,10 +78,15 @@ export function ReadingHome({ content }: { content: HomeContent }) {
         <div className="reading-identity">
           <p className="reading-handle">{siteConfig.handle}</p>
           <h1>{siteConfig.title}</h1>
-          <p className="reading-intro">{intro}</p>
+          <p className="reading-intro">
+            {siteConfig.intro.map((part) => (
+              <span key={part}>{part}</span>
+            ))}
+          </p>
           <p className="reading-description">
-            {descriptionText.slice(0, lastWord)}
-            <span className="reading-description-tail">{descriptionText.slice(lastWord)}</span>
+            {siteConfig.subtitle.map((part) => (
+              <span key={part}>{part}</span>
+            ))}
           </p>
           <div className="reading-actions">
             <Link className="reading-action-primary" to={posts.visible ? "#journal" : "/blog"}>
@@ -119,7 +126,7 @@ export function ReadingHome({ content }: { content: HomeContent }) {
             </article>
           ))}
         </HomeSection>
-        {!posts.visible && !moments.visible && !projects.visible && (
+        {!posts.visible && !moments.visible && !projects.visible && !photos.visible && (
           <p className="reading-no-content">暂无可展示的公开内容，可以从栏目浏览。</p>
         )}
       </div>
@@ -162,6 +169,38 @@ export function ReadingHome({ content }: { content: HomeContent }) {
           </HomeSection>
         </div>
       )}
+      <HomeSection
+        id="photos"
+        kind="photos"
+        title="相册剪影"
+        noun="照片"
+        href="/gallery"
+        more="翻开相册"
+        control={photos}
+      >
+        <div className="sao-memory-film">
+          {photos.state.items.map((photo) => (
+            <figure className="sao-memory" key={photo.id}>
+              <Link
+                to="/gallery"
+                className="block h-full"
+                aria-label={`查看相册：${photo.title || "照片"}`}
+              >
+                <img
+                  {...thumbProps(
+                    photo.thumbUrl || photo.imageUrl,
+                    [320, 640, 960],
+                    "(min-width: 800px) 44vw, 90vw",
+                  )}
+                  alt={photo.title || "照片"}
+                  loading="lazy"
+                />
+              </Link>
+              {photo.title && <figcaption>{photo.title}</figcaption>}
+            </figure>
+          ))}
+        </div>
+      </HomeSection>
       <footer className="reading-footer">
         <p>
           {siteConfig.title} 的个人空间
@@ -214,6 +253,7 @@ function HomeSection<T>({
         <h2 id={`${id}-title`} ref={control.heading} tabIndex={-1}>
           {title}
         </h2>
+        <span aria-hidden="true" className="sao-section-rule" />
         <Link to={href}>{more}</Link>
       </div>
       {status === "error" ? (

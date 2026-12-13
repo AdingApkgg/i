@@ -64,8 +64,8 @@
   --sao-selection-hover: var(--palette-citrine-300);
   --sao-on-selection: var(--palette-frost-900);
   --sao-shadow-color: var(--palette-frost-950);
-  --sao-crimson: var(--primary);
-  --sao-gold: var(--muted-foreground);
+  --sao-crimson: var(--palette-mist-800);
+  --sao-gold: var(--palette-mist-700);
   --sao-panel: var(--card);
   --sao-line: var(--border);
 }
@@ -77,6 +77,8 @@
     --activity-2: var(--palette-forest-200);
     --activity-3: var(--palette-forest-300);
     --activity-4: var(--palette-forest-400);
+    --sao-crimson: var(--palette-abyss-500);
+    --sao-gold: var(--palette-abyss-400);
     --background: var(--palette-frost-950);
     --foreground: var(--palette-frost-150);
     --muted: var(--palette-frost-800);

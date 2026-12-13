@@ -1,82 +1,154 @@
-import { Card, CardBody } from "@i/ui";
+import { Button } from "@i/ui";
 import { Link } from "react-router";
-import { Stagger, StaggerItem } from "@/components/motion";
-import { Badge, EmptyCard } from "@/components/public/collection";
-import { PageTitle } from "@/components/public/site-header";
 import { degradeTo } from "@/lib/degrade.server";
 import { formatDate } from "@/lib/format";
+import { journalPath, LANG_LABEL } from "@/lib/journal";
 import { serverApi } from "@/lib/orpc/api.server";
 import { seo } from "@/lib/seo";
+import { thumbProps } from "@/lib/thumb";
 import type { Route } from "./+types/blog";
-
-const fmtDate = (d: Date | string) => formatDate(d);
+import "./journal.css";
 
 const LANGS = ["zh", "ja", "en"] as const;
-const LANG_LABEL = { zh: "中文", ja: "日本語", en: "English" } as const;
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const api = serverApi(request);
-  const url = new URL(request.url);
-  const raw = url.searchParams.get("lang");
-  const lang = (LANGS as readonly string[]).includes(raw ?? "")
-    ? (raw as (typeof LANGS)[number])
-    : "zh";
-  const items = await api.blog.list({ lang }).catch(degradeTo([]));
-  return { items, lang };
+  const params = new URL(request.url).searchParams;
+  const lang = LANGS.find((l) => l === params.get("lang")) ?? "zh";
+  const q = params.get("q")?.trim() ?? "";
+  const tag = params.get("tag") ?? "";
+  const query = q.toLowerCase();
+  const posts = await serverApi(request).blog.list({ lang }).catch(degradeTo(null));
+  const years = new Map<string, NonNullable<typeof posts>>();
+  const tags = new Set<string>();
+  let count = 0;
+  for (const post of posts ?? []) {
+    const labels = post.tags ?? [];
+    for (const t of labels) tags.add(t);
+    if (tag && !labels.includes(tag)) continue;
+    if (
+      query &&
+      ![post.title, post.excerpt, ...labels].some((s) => s?.toLowerCase().includes(query))
+    )
+      continue;
+    const year = formatDate(post.publishedAt ?? post.createdAt, { year: "numeric" });
+    const group = years.get(year);
+    if (group) group.push(post);
+    else years.set(year, [post]);
+    count++;
+  }
+  return { years: [...years], tags: [...tags], count, lang, q, tag, failed: posts === null };
 }
 
 export const meta: Route.MetaFunction = (args) =>
   seo(args, {
-    title: "博客",
-    path: "/blog",
-    alternates: LANGS.map((l) => ({ lang: l, path: l === "zh" ? "/blog" : `/blog?lang=${l}` })),
+    title: "博文",
+    path: journalPath(args.loaderData?.lang ?? "zh"),
+    noindex: Boolean(args.loaderData?.q || args.loaderData?.tag),
+    alternates: LANGS.map((lang) => ({ lang, path: journalPath(lang) })),
   });
 
 export default function BlogPage({ loaderData }: Route.ComponentProps) {
-  const { items, lang } = loaderData;
+  const { years, tags, count, lang, q, tag, failed } = loaderData;
   return (
-    <>
-      <PageTitle title="博客" subtitle={lang === "zh" ? "文章" : `文章 · ${LANG_LABEL[lang]}`} />
-      <nav aria-label="语言" className="mb-5 flex flex-wrap gap-2 text-xs">
-        {LANGS.map((l) => (
-          <Link
-            key={l}
-            to={l === "zh" ? "/blog" : `/blog?lang=${l}`}
-            aria-current={l === lang ? "page" : undefined}
-            className="rounded-full border border-border px-2.5 py-1 hover:border-primary hover:text-primary aria-[current=page]:border-primary aria-[current=page]:text-primary"
-          >
-            {LANG_LABEL[l]}
-          </Link>
-        ))}
-      </nav>
-      {items.length === 0 ? (
-        <EmptyCard>还没有文章,先去 /dash 写一篇吧 ✿</EmptyCard>
-      ) : (
-        <Stagger className="flex flex-col gap-4">
-          {items.map((p) => (
-            <StaggerItem key={p.slug} hover>
-              <Link prefetch="intent" to={`/blog/${p.slug}`}>
-                <Card className="transition hover:shadow-md">
-                  <CardBody>
-                    <div className="font-semibold">{p.title}</div>
-                    {p.excerpt && (
-                      <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{p.excerpt}</p>
-                    )}
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                      {(p.tags ?? []).map((t) => (
-                        <Badge key={t}>{t}</Badge>
-                      ))}
-                      <span className="ml-auto text-xs text-muted-foreground">
-                        {fmtDate(p.publishedAt ?? p.createdAt)}
-                      </span>
-                    </div>
-                  </CardBody>
-                </Card>
-              </Link>
-            </StaggerItem>
+    <div className="journal">
+      <header className="journal-head">
+        <h1>博文</h1>
+        {!failed && <span>{count} 篇</span>}
+        <nav aria-label="语言" className="journal-languages">
+          {LANGS.map((l) => (
+            <Link key={l} to={journalPath(l)} aria-current={lang === l ? "page" : undefined}>
+              {LANG_LABEL[l]}
+            </Link>
           ))}
-        </Stagger>
+        </nav>
+        {lang === "zh" && (
+          <a href="/rss.xml" aria-label="订阅中文博文 RSS">
+            RSS
+          </a>
+        )}
+      </header>
+      <div className="journal-tools">
+        <search>
+          <form action="/blog" method="get">
+            {lang !== "zh" && <input type="hidden" name="lang" value={lang} />}
+            {tag && <input type="hidden" name="tag" value={tag} />}
+            <input
+              key={q}
+              type="search"
+              name="q"
+              defaultValue={q}
+              aria-label="搜索博文"
+              placeholder="标题、摘要或标签"
+            />
+            <Button type="submit" variant="ghost">
+              搜索
+            </Button>
+          </form>
+        </search>
+        {tags.length > 0 && (
+          <details key={tag}>
+            <summary>{tag ? <strong>#{tag}</strong> : "按标签浏览"}</summary>
+            <div className="journal-tags">
+              {tags.map((t) => (
+                <Link
+                  key={t}
+                  to={journalPath(lang, t, q)}
+                  aria-current={tag === t ? "true" : undefined}
+                >
+                  {t}
+                </Link>
+              ))}
+            </div>
+          </details>
+        )}
+        {(q || tag) && <Link to={journalPath(lang)}>清除筛选</Link>}
+      </div>
+      {failed ? (
+        <p>博文暂时无法读取，请稍后再试。</p>
+      ) : (
+        count === 0 && <p>{q || tag ? "没有匹配的博文" : "这个语言还没有博文。"}</p>
       )}
-    </>
+      {years.map(([year, posts]) => (
+        <section className="journal-year" key={year}>
+          <h2>{year}</h2>
+          <div lang={lang}>
+            {posts.map((post) => {
+              const date = post.publishedAt ?? post.createdAt;
+              return (
+                <article key={post.slug}>
+                  <time dateTime={new Date(date).toISOString()}>
+                    {formatDate(date, { month: "2-digit", day: "2-digit" })}
+                  </time>
+                  <div>
+                    <h3>
+                      <Link prefetch="intent" to={`/blog/${post.slug}`}>
+                        {post.title}
+                      </Link>
+                    </h3>
+                    {post.excerpt && <p className="line-clamp-2">{post.excerpt}</p>}
+                    {post.tags && post.tags.length > 0 && (
+                      <div className="journal-tags">
+                        {post.tags.map((t) => (
+                          <Link key={t} to={journalPath(lang, t, q)}>
+                            {t}
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  {post.coverUrl && (
+                    <img
+                      {...thumbProps(post.coverUrl, [320, 640], "150px")}
+                      alt=""
+                      loading="lazy"
+                    />
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+    </div>
   );
 }

@@ -79,6 +79,7 @@ describe("首页的真实读取结果", () => {
       posts: { status: "ready", items: [] },
       moments: { status: "ready", items: [] },
       projects: { status: "ready", items: [] },
+      photos: { status: "ready", items: [] },
     });
     expect(result.degraded).toBe(false);
   });
@@ -120,5 +121,27 @@ describe("首页的真实读取结果", () => {
     expect(result.posts).toEqual({ status: "error", items: [] });
     expect(degraded).toBe(true);
     expect(JSON.stringify(result)).not.toContain("internal-policy");
+  });
+});
+
+it("相册胶片按原顺序取站内上传和旧站照片，排除示例图与外站缩略图", async () => {
+  const uploaded = {
+    id: "a",
+    title: "新照片",
+    imageUrl: "/api/gallery/files/a.jpg",
+    thumbUrl: "https://example.org/t.jpg",
+  };
+  const legacy = {
+    id: "b",
+    title: null,
+    imageUrl: "https://gh.saop.cc/img/old.jpg",
+    thumbUrl: null,
+  };
+  const seed = { imageUrl: "https://picsum.photos/seed/foo", thumbUrl: null };
+  api.gallery.page.mockResolvedValueOnce({ items: [seed, uploaded, legacy] });
+  const { photos } = await loader(args());
+  expect(photos).toEqual({
+    status: "ready",
+    items: [{ ...uploaded, thumbUrl: null }, legacy],
   });
 });

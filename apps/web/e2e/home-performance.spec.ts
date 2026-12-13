@@ -200,10 +200,9 @@ test.describe("演出态与人物泊位同时存在", () => {
     const canvas = page.locator("#waifu-canvas");
     await expect(canvas).toBeVisible();
     await enterPerformance(page);
+    // 泊位弹簧入场时，移动中的边界相减会有浮点误差；仍要求最终尺寸精确匹配。
+    await expect.poll(() => canvas.boundingBox()).toMatchObject({ width: 230, height: 320 });
     await page.screenshot({ path: testInfo.outputPath("performance.png") });
-    const box = (await canvas.boundingBox())!;
-    expect(box.width).toBe(230);
-    expect(box.height).toBe(320);
     const obscured = await page.evaluate(() => {
       const links = [...document.querySelectorAll<HTMLElement>(".public-main a")];
       return links.flatMap((element) => {

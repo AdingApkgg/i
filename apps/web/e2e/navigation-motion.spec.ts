@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures";
 import { navigateMain } from "./navigation-helpers";
 
-// 已确认的阅读版不再使用共享滑动高亮；保留连续跨组、唯一当前项、几何与减少动态的验收意图。
+// 动的是标记，不是链接；键盘焦点和当前项的下划线始终跟随真实链接。
 for (const width of [390, 799, 800, 1440]) {
   for (const reduce of [false, true]) {
     test(`连续跨组只有一个可识别当前项（${width}px，减少动态=${reduce}）`, async ({ page }) => {
@@ -35,7 +35,17 @@ for (const width of [390, 799, 800, 1440]) {
         expect(style.decoration).toContain("underline");
         expect(style.transform).toBe("none");
         expect(style.animation).toBe("none");
-        await expect(nav.locator("[data-nav-highlight]")).toHaveCount(0);
+        const marker = current.locator("[data-nav-highlight]");
+        await expect(nav.locator("[data-nav-highlight]")).toHaveCount(1);
+        await expect(marker).toBeVisible();
+        await expect
+          .poll(async () => {
+            const target = (await current.boundingBox())!;
+            const box = (await marker.boundingBox())!;
+            return Math.abs(box.y + box.height / 2 - target.y - target.height / 2);
+          })
+          .toBeLessThan(1);
+        if (reduce) await expect(marker).toHaveCSS("transform", "none");
         if (width < 800) await page.keyboard.press("Escape");
       }
     });

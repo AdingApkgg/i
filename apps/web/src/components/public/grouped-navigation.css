@@ -31,16 +31,36 @@
 .public-brand {
   display: block;
   padding-left: 8px;
-  font-family: "Noto Sans", ui-sans-serif, system-ui, sans-serif;
-  font-size: 32px;
-  font-weight: 300;
-  line-height: 1.2;
-  letter-spacing: -0.05em;
+  font:
+    italic 400 34px / 1.14 Georgia,
+    "Times New Roman",
+    serif;
+  letter-spacing: -0.045em;
+}
+.public-brand::after,
+.reading-identity h1::after {
+  content: "";
+  display: inline-block;
+  width: 0.14em;
+  height: 0.14em;
+  margin-left: 0.13em;
+  background: var(--sao-crimson);
+  rotate: 45deg;
 }
 .public-sidebar-caption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin: 8px 0 18px 9px;
   font-size: 12px;
+  letter-spacing: 0.16em;
   color: var(--muted-foreground);
+}
+.public-sidebar-caption::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--sao-gold);
 }
 .public-navigation {
   font-size: 14px;
@@ -66,8 +86,21 @@
   padding: 6px 8px;
   border-radius: 6px;
 }
-.public-nav-home[aria-current="page"] {
-  background: color-mix(in srgb, var(--sao-selection) 16%, transparent);
+.public-navigation a {
+  position: relative;
+  isolation: isolate;
+}
+.public-navigation [data-nav-highlight] {
+  position: absolute;
+  inset: 0 -2px;
+  z-index: -1;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--sao-selection) 17%, transparent);
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+  border-left: 2px solid var(--sao-crimson);
+}
+.public-nav-children [data-nav-highlight] {
+  left: -10px;
 }
 .public-nav-icon {
   display: inline-flex;
@@ -80,6 +113,10 @@
   border-radius: 50%;
   color: var(--foreground);
   background: var(--card);
+}
+.public-nav-section:has([aria-current]) .public-nav-icon {
+  color: var(--sao-crimson);
+  border-color: currentColor;
 }
 .public-nav-home[aria-current="page"] .public-nav-icon {
   background: var(--sao-selection);
@@ -127,6 +164,7 @@
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 4px;
+  text-decoration-color: var(--sao-gold);
 }
 .public-navigation .public-nav-home[aria-current="page"] {
   text-decoration: none;
@@ -206,6 +244,9 @@
 }
 .public-menu-dialog .public-nav-section summary {
   font-size: 15px;
+}
+.public-menu-dialog .public-nav-link [data-nav-highlight] {
+  left: -5px;
 }
 .public-menu-dialog .public-nav-aux {
   gap: 8px 20px;

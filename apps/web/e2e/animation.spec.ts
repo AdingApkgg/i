@@ -17,7 +17,7 @@ const cameraOffset = (camera: Locator) =>
     return Math.hypot(matrix.m41, matrix.m42);
   });
 
-// 当前高亮属于链接自身，不再有旧导航的共享滑块。
+// 共享高亮只做装饰，语义和下划线由链接自身承担。
 for (const width of [390, 1440]) {
   test(`主导航高亮跟随活动栏目，旧栏目不残留高亮（${width}px）`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });

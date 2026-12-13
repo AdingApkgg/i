@@ -11,6 +11,7 @@ import {
   Menu,
   X,
 } from "lucide-react";
+import { LayoutGroup, motion } from "motion/react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { TitleFlourish } from "./title-flourish";
@@ -84,7 +85,7 @@ export function SiteHeader() {
   const close = () => panel.current?.close();
   return (
     <>
-      <aside className="public-sidebar">
+      <motion.aside layoutRoot className="public-sidebar">
         <Link className="public-brand" to="/" aria-label={`${siteConfig.title} 个人空间`}>
           {siteConfig.title}
         </Link>
@@ -98,7 +99,7 @@ export function SiteHeader() {
         >
           GitHub
         </a>
-      </aside>
+      </motion.aside>
       <header className="public-mobile-header">
         <Link className="public-brand" to="/" aria-label={`${siteConfig.title} 个人空间`}>
           {siteConfig.title}
@@ -160,43 +161,45 @@ function Navigation({
   onNavigate?: () => void;
 }) {
   return (
-    <nav className="public-navigation" aria-label={label}>
-      <NavItem path="/" label="首页" pathname={pathname} onNavigate={onNavigate} home />
-      {sections.map((section) => (
-        <details className="public-nav-section" key={`${section.key}:${pathname}`} open>
-          <summary>
-            <span className="public-nav-icon">
-              <section.icon size={17} strokeWidth={1.4} aria-hidden="true" />
-            </span>
-            <span>{section.label}</span>
-            <ChevronDown size={13} aria-hidden="true" />
-          </summary>
-          <div className="public-nav-children">
-            {section.domains.map((domain) => (
-              <NavItem
-                key={domain.key}
-                path={domain.path}
-                label={domain.key === "project" ? "作品列表" : domain.label}
-                pathname={pathname}
-                onNavigate={onNavigate}
-              />
-            ))}
-          </div>
-        </details>
-      ))}
-      <div className="public-nav-aux">
-        {auxiliary.map((domain) => (
-          <NavItem
-            key={domain.key}
-            path={domain.path}
-            label={domain.label}
-            pathname={pathname}
-            onNavigate={onNavigate}
-          />
+    <LayoutGroup id={label}>
+      <motion.nav layoutScroll className="public-navigation" aria-label={label}>
+        <NavItem path="/" label="首页" pathname={pathname} onNavigate={onNavigate} home />
+        {sections.map((section) => (
+          <details className="public-nav-section" key={`${section.key}:${pathname}`} open>
+            <summary>
+              <span className="public-nav-icon">
+                <section.icon size={17} strokeWidth={1.4} aria-hidden="true" />
+              </span>
+              <span>{section.label}</span>
+              <ChevronDown size={13} aria-hidden="true" />
+            </summary>
+            <div className="public-nav-children">
+              {section.domains.map((domain) => (
+                <NavItem
+                  key={domain.key}
+                  path={domain.path}
+                  label={domain.key === "project" ? "作品列表" : domain.label}
+                  pathname={pathname}
+                  onNavigate={onNavigate}
+                />
+              ))}
+            </div>
+          </details>
         ))}
-        <NavItem path="/about" label="关于" pathname={pathname} onNavigate={onNavigate} />
-      </div>
-    </nav>
+        <div className="public-nav-aux">
+          {auxiliary.map((domain) => (
+            <NavItem
+              key={domain.key}
+              path={domain.path}
+              label={domain.label}
+              pathname={pathname}
+              onNavigate={onNavigate}
+            />
+          ))}
+          <NavItem path="/about" label="关于" pathname={pathname} onNavigate={onNavigate} />
+        </div>
+      </motion.nav>
+    </LayoutGroup>
   );
 }
 
@@ -220,6 +223,14 @@ function NavItem({
       aria-current={isCurrent(pathname, path) ? "page" : undefined}
       onClick={onNavigate}
     >
+      {isCurrent(pathname, path) && (
+        <motion.span
+          data-nav-highlight
+          aria-hidden="true"
+          layoutId="current-section"
+          transition={{ type: "spring", stiffness: 420, damping: 34 }}
+        />
+      )}
       {home && (
         <span className="public-nav-icon">
           <House size={17} strokeWidth={1.4} aria-hidden="true" />
